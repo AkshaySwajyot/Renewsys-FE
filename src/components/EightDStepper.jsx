@@ -2,7 +2,7 @@ import { motion, useMotionValue, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-export default function EightDStepper({ steps, currentStep, onStepClick }) {
+export default function EightDStepper({ steps, currentStep, onStepClick, stepData }) {
   const progress = useMotionValue(0);
   const prevStep = useRef(currentStep);
 
@@ -10,13 +10,36 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
     progress.set(currentStep);
   }, [currentStep]);
 
+  // FIXED: Check if step is actually completed based on data
+  // FIXED: Check if step is actually completed based on data
+const isStepCompleted = (index) => {
+  if (!stepData) return false;
+  
+  console.log(`🔍 Checking step D${index} completion:`, stepData);
+  
+  // Check if step data exists (d0, d1, d2 arrays)
+  const stepKey = `d${index}`;
+  const stepContent = stepData[stepKey];
+  
+  console.log(`   Step ${stepKey} data:`, stepContent);
+  
+  if (Array.isArray(stepContent)) {
+    const hasData = stepContent.length > 0;
+    console.log(`   Array length: ${stepContent.length}, Has data: ${hasData}`);
+    return hasData;
+  }
+  
+  console.log(`   No data found for ${stepKey}`);
+  return false;
+};
+
   const getStepStatus = (index) => {
     if (index === currentStep) return "current";
-    if (index < currentStep) return "completed";
+    if (isStepCompleted(index)) return "completed"; // ✅ Only show completed if actually filled
     return "pending";
   };
 
-  const getStepIcon = (index) => <span className="text-sm sm:text-base font-normal">{`D${index}`}</span>;
+  const getStepIcon = (index) => <span className="text-sm sm:text-base font-medium">{`D${index}`}</span>;
 
   const getStepColors = (status) => {
     switch (status) {
@@ -43,7 +66,8 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
   };
 
   const getConnectorColors = (index) => {
-    return index < currentStep ? "from-green-400 to-blue-500" : "from-gray-300 to-gray-400";
+    // Only show green connector if the step is actually completed
+    return isStepCompleted(index) ? "from-green-400 to-blue-500" : "from-gray-300 to-gray-400";
   };
 
   const getAnimateProps = (index) => {
@@ -52,6 +76,19 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
     const rotate = index === currentStep ? 360 * direction : 0;
     return { scale, rotate };
   };
+
+  // Default step names for D0 to D8
+  const defaultStepNames = [
+    "Plan",
+    "FormTeam", 
+    "Problem",
+    "Contain",
+    "Root Cause",
+    "Action",
+    "Implement",
+    "Lesson Learned",
+    "Team Reward"
+  ];
 
   return (
     <div className="w-full flex justify-center mb-6 px-2 sm:px-0">
@@ -62,7 +99,8 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
             {steps.slice(0, -1).map((_, index) => (
               <div key={index} className="relative flex-1 h-0.5">
                 <div className={`w-full h-0.5 bg-gradient-to-r ${getConnectorColors(index)} rounded-full`} />
-                {index < currentStep && (
+                {/* Only show arrow if step is actually completed */}
+                {isStepCompleted(index) && (
                   <motion.div
                     className="absolute right-0 top-full mt-1"
                     animate={{ y: [0, 3, 0], opacity: [0.3, 1, 0.3] }}
@@ -80,9 +118,23 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
             {steps.map((step, index) => {
               const status = getStepStatus(index);
               const colors = getStepColors(status);
+              const stepName = step.name || step.label || defaultStepNames[index] || `D${index}`;
 
               return (
-                <div key={index} className="flex flex-col items-center min-w-[70px] sm:min-w-[80px] relative">
+                <div key={index} className="flex flex-col items-center min-w-[80px] sm:min-w-[90px] relative">
+                  {/* Status Text Above Stepper */}
+                  <motion.div
+                    initial={{ opacity: 0, y: -5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="mb-2 text-center"
+                  >
+                    <span className={`text-[10px] sm:text-xs px-2 py-1 rounded-full ${getStatusColors(status)}`}>
+                      {getStatusText(status)}
+                    </span>
+                  </motion.div>
+
+                  {/* Stepper Circle */}
                   <div className="relative w-10 h-10 sm:w-14 sm:h-14 flex items-center justify-center">
                     <motion.div
                       onClick={() => {
@@ -100,7 +152,7 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
                       className={`cursor-pointer w-full h-full rounded-full border-2 ${colors.border}
                         bg-gradient-to-br ${colors.bg} ${colors.text}
                         shadow-md flex items-center justify-center transition-all duration-300
-                        backdrop-blur-sm hover:bg-white/20`}
+                        backdrop-blur-sm hover:bg-white/20 relative z-10`}
                     >
                       {status === "current" && (
                         <motion.div
@@ -113,11 +165,12 @@ export default function EightDStepper({ steps, currentStep, onStepClick }) {
                     </motion.div>
                   </div>
 
+                  {/* Step Name/Label Below - Compact and readable */}
                   <motion.span
                     whileHover={{ scale: 1.05 }}
-                    className={`mt-2 px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-medium ${getStatusColors(status)}`}
+                    className="mt-2 text-xs text-gray-700 text-center leading-tight px-1 break-words max-w-[70px] sm:max-w-[80px]"
                   >
-                    {getStatusText(status)}
+                    {stepName}
                   </motion.span>
                 </div>
               );

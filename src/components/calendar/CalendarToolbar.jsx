@@ -9,7 +9,8 @@ export default function CalendarToolbar({
   onToggleSidebar, 
   showSidebar,
   layout,
-  onLayoutChange 
+  onLayoutChange,
+  userRole // ✅ ADD THIS PROP
 }) {
   const navigate = (action) => {
     let newDate = new Date(date)
@@ -70,6 +71,20 @@ export default function CalendarToolbar({
     }
   }
 
+  // ✅ FILTER VIEWS BASED ON USER ROLE
+  const getAvailableViews = () => {
+    const allViews = ['month', 'week', 'day', 'agenda', 'year'];
+    
+    if (userRole === 'operator') {
+      // Operators only see practical views for their work
+      return ['month', 'week', 'day'];
+    }
+    
+    return allViews;
+  };
+
+  const availableViews = getAvailableViews();
+
   return (
     <div className="bg-white border-b border-gray-200 px-6 py-4">
       <div className="flex items-center justify-between">
@@ -116,8 +131,8 @@ export default function CalendarToolbar({
 
         {/* Right side - View Controls */}
         <div className="flex items-center space-x-4">
-          {/* Layout Toggle - Only show for non-year views */}
-          {view !== 'year' && (
+          {/* Layout Toggle - Only show for non-year views and operators */}
+          {view !== 'year' && userRole !== 'operator' && (
             <div className="hidden sm:flex items-center border border-gray-300 rounded-lg">
               <button
                 onClick={() => onLayoutChange('calendar')}
@@ -142,9 +157,9 @@ export default function CalendarToolbar({
             </div>
           )}
 
-          {/* View Selector */}
+          {/* View Selector - Filtered based on role */}
           <div className="flex items-center border border-gray-300 rounded-lg">
-            {['month', 'week', 'day', 'agenda', 'year'].map((viewType) => (
+            {availableViews.map((viewType) => (
               <button
                 key={viewType}
                 onClick={() => onViewChange(viewType)}

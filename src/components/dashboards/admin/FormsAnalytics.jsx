@@ -30,7 +30,7 @@ import {
 } from 'recharts';
 
 // Updated API service for coating inspection reports
-const API_BASE_URL = 'https://qsutrarmsclm.hub.swajyot.co.in:8441';
+const API_BASE_URL = 'https://qsutrarmsclm.hub.swajyot.co.in:8472';
 
 const coatingInspectionAPI = {
   // Get comprehensive analytics

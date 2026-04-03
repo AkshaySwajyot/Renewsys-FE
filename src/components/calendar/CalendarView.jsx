@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Calendar, momentLocalizer } from 'react-big-calendar'
 import moment from 'moment'
 import { useAuth } from '../context/AuthContext'
@@ -9,6 +10,8 @@ import EventForm from './EventForm'
 import CalendarToolbar from './CalendarToolbar'
 import EventList from './EventList'
 import YearView from './YearView'
+import EditFormOperator from '../../components/comform/Editformoperator'
+import ProductionPlanningForm from '../../components/comform/ProductionPlanningForm';
 import {
   Plus,
   Search,
@@ -35,35 +38,46 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import 'react-big-calendar/lib/css/react-big-calendar.css'
- 
+
 const localizer = momentLocalizer(moment)
- 
 const views = ['month', 'week', 'day', 'agenda', 'year']
- 
-// Updated event style getter with user-specific colors
+
+// Updated event style getter with user-specific colors and status indicators
 const eventStyleGetter = (event) => {
   const userRelationship = event.userRelationship || event.resource?.userRelationship || 'none'
- 
-  const relationshipColors = {
-    owner: {
-      backgroundColor: '#2563eb', // Blue-600 (darker for better contrast)
-      borderColor: '#1d4ed8',     // Blue-700
-      color: 'white'
+  const status = event.status || event.resource?.status || 'UPCOMING'
+
+  const statusColors = {
+    UPCOMING: {
+      backgroundColor: '#fef3c7',
+      borderColor: '#f59e0b',
+      color: '#92400e'
     },
-    attendee: {
-      backgroundColor: '#059669', // Green-600
-      borderColor: '#047857',     // Green-700
-      color: 'white'
+    RUNNING: {
+      backgroundColor: '#d1fae5',
+      borderColor: '#10b981',
+      color: '#065f46'
     },
-    none: {
-      backgroundColor: '#6b7280', // Gray-500
-      borderColor: '#4b5563',     // Gray-600
-      color: 'white'
+    COMPLETED: {
+      backgroundColor: '#f3f4f6',
+      borderColor: '#6b7280',
+      color: '#374151'
+    },
+    FINISHED: {
+      backgroundColor: '#f3e8ff',
+      borderColor: '#8b5cf6',
+      color: '#5b21b6'
     }
   }
- 
-  const colors = relationshipColors[userRelationship] || relationshipColors.none
- 
+
+  const colors = statusColors[status] || statusColors.UPCOMING
+
+  if (userRelationship === 'owner') {
+    colors.borderLeft = '4px solid #1d4ed8'
+  } else if (userRelationship === 'attendee') {
+    colors.borderLeft = '4px solid #059669'
+  }
+
   return {
     style: {
       ...colors,
@@ -71,15 +85,17 @@ const eventStyleGetter = (event) => {
       border: `2px solid ${colors.borderColor}`,
       fontSize: '12px',
       padding: '2px 6px',
-      fontWeight: userRelationship === 'owner' ? '600' : '500'
+      fontWeight: userRelationship === 'owner' ? '600' : '500',
+      opacity: (status === 'COMPLETED' || status === 'FINISHED') ? 0.7 : 1
     }
   }
 }
- 
+
 export default function CalendarView() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { sendEventCreated, sendEventUpdated, sendEventDeleted } = useCalendar()
- 
+
   const [events, setEvents] = useState([])
   const [view, setView] = useState('month')
   const [date, setDate] = useState(new Date())
@@ -90,23 +106,47 @@ export default function CalendarView() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [filterCategory, setFilterCategory] = useState('all')
-  const [eventFilter, setEventFilter] = useState('all') // 'all', 'owned', 'attending'
+  const [eventFilter, setEventFilter] = useState('all')
   const [showSidebar, setShowSidebar] = useState(true)
   const [calendarLayout, setCalendarLayout] = useState('calendar')
   const [connectionStatus, setConnectionStatus] = useState('connected')
   const [error, setError] = useState(null)
   const [userStats, setUserStats] = useState(null)
- 
+  const [showProductionForm, setShowProductionForm] = useState(false)
+  const [userRole, setUserRole] = useState(null)
+  const [userLine, setUserLine] = useState(null)
+  
+  // NEW: State for separate page navigation
+  const [showEditFormPage, setShowEditFormPage] = useState(false)
+  const [editOrderId, setEditOrderId] = useState(null)
+
+  // Get current user from localStorage or auth context
+  const currentUser = user || calendarAPI.getCurrentUser()
+
   // Collapsible sections state
   const [expandedSections, setExpandedSections] = useState({
     eventType: true,
     category: true,
     legend: false
   })
- 
-  // Get current user from localStorage or auth context
-  const currentUser = user || calendarAPI.getCurrentUser()
- 
+
+  // NEW: Handle opening edit form in separate page
+  const handleOpenEditForm = (orderId) => {
+    console.log("📱 Opening edit form for order:", orderId)
+    setEditOrderId(orderId)
+    setShowEditFormPage(true)
+    setShowEventModal(false)
+    setSelectedEvent(null)
+  }
+
+  // NEW: Handle closing edit form and returning to calendar
+  const handleCloseEditForm = () => {
+    console.log("🔙 Closing edit form, returning to calendar")
+    setShowEditFormPage(false)
+    setEditOrderId(null)
+    loadEvents(true)
+  }
+
   // Toggle section expansion
   const toggleSection = (sectionName) => {
     setExpandedSections(prev => ({
@@ -114,12 +154,22 @@ export default function CalendarView() {
       [sectionName]: !prev[sectionName]
     }))
   }
- 
+
+  // Detect user role and line
+  useEffect(() => {
+    const currentUser = user || calendarAPI.getCurrentUser()
+    if (currentUser) {
+      const isSupervisor = currentUser.role === 'site-supervisor' || currentUser.field === 'site-supervisor'
+      setUserRole(isSupervisor ? 'supervisor' : 'operator')
+      setUserLine(isSupervisor ? 'ALL' : currentUser.field?.toUpperCase())
+    }
+  }, [user])
+
   // Initialize API connection
   useEffect(() => {
     testApiConnection()
   }, [])
- 
+
   // Test API connection
   const testApiConnection = async () => {
     setConnectionStatus('checking')
@@ -138,8 +188,8 @@ export default function CalendarView() {
       console.error('API connection test failed:', error)
     }
   }
- 
-  // Load events with user-specific filtering
+
+  // Load events with role-based filtering
   const loadEvents = useCallback(async (showRefreshIndicator = false) => {
     try {
       setError(null)
@@ -151,22 +201,19 @@ export default function CalendarView() {
      
       let eventsData = []
      
-      // Load events based on filter
-      switch (eventFilter) {
-        case 'owned':
-          eventsData = await calendarAPI.getEventsCreatedByUser()
-          break
-        case 'attending':
-          eventsData = await calendarAPI.getEventsUserAttending()
-          break
-        default:
-          eventsData = await calendarAPI.getUserEvents()
+      if (userRole === 'supervisor') {
+        console.log('🔄 Loading ALL jobs for supervisor...')
+        eventsData = await calendarAPI.getAllActiveEvents()
+        console.log('👨‍💼 Supervisor jobs loaded:', eventsData.length, 'events')
+      } else {
+        console.log('🔄 Loading events for operator line:', userLine)
+        eventsData = await calendarAPI.getEventsByLine(userLine)
+        console.log('👷 Operator events loaded for line', userLine + ':', eventsData.length, 'events')
       }
      
       setEvents(Array.isArray(eventsData) ? eventsData : [])
       setConnectionStatus('connected')
      
-      // Load user statistics
       const stats = await calendarAPI.getUserEventStats()
       setUserStats(stats)
      
@@ -180,13 +227,41 @@ export default function CalendarView() {
       setIsLoading(false)
       setIsRefreshing(false)
     }
-  }, [eventFilter])
- 
+  }, [userRole, userLine, eventFilter])
+
+  useEffect(() => {
+    const handleOpenProductionOrder = (event) => {
+      const { orderId } = event.detail;
+      handleOpenEditForm(orderId);
+    };
+
+    const handleStartProductionJob = async (event) => {
+      const { orderId, eventId } = event.detail;
+      try {
+        console.log('Starting production job:', orderId);
+        await calendarAPI.updateEventStatus(eventId, 'RUNNING');
+        loadEvents(true);
+        toast.success('Job started successfully!');
+      } catch (error) {
+        console.error('Error starting job:', error);
+        toast.error('Failed to start job');
+      }
+    };
+
+    window.addEventListener('open-production-order', handleOpenProductionOrder);
+    window.addEventListener('start-production-job', handleStartProductionJob);
+
+    return () => {
+      window.removeEventListener('open-production-order', handleOpenProductionOrder);
+      window.removeEventListener('start-production-job', handleStartProductionJob);
+    };
+  }, [loadEvents]);
+
   // Initial load
   useEffect(() => {
     loadEvents()
   }, [loadEvents])
- 
+
   // Listen for WebSocket events
   useEffect(() => {
     const handleEventCreated = () => {
@@ -201,18 +276,18 @@ export default function CalendarView() {
       console.log('WebSocket: Event deleted, refreshing calendar')
       loadEvents(true)
     }
- 
+
     window.addEventListener('event-created', handleEventCreated)
     window.addEventListener('event-updated', handleEventUpdated)
     window.addEventListener('event-deleted', handleEventDeleted)
- 
+
     return () => {
       window.removeEventListener('event-created', handleEventCreated)
       window.removeEventListener('event-updated', handleEventUpdated)
       window.removeEventListener('event-deleted', handleEventDeleted)
     }
   }, [loadEvents])
- 
+
   // Filter events based on search and category
   const filteredEvents = events.filter(event => {
     const matchesSearch = !searchQuery ||
@@ -224,31 +299,58 @@ export default function CalendarView() {
    
     return matchesSearch && matchesCategory
   })
- 
-  // Handle event selection
+
+  // Handle event selection with role-based behavior - MODIFIED
   const handleSelectEvent = (event) => {
-    setSelectedEvent(event)
-    setShowEventModal(true)
+    if (userRole === 'supervisor') {
+      setSelectedEvent(event)
+      setShowEventModal(true)
+    } else {
+      if (event.assignedLine === userLine) {
+        const orderId = event.productionOrderId || event.id;
+        if (orderId) {
+          handleOpenEditForm(orderId);
+        } else {
+          toast.error('Cannot edit this event - no order ID found')
+        }
+      } else {
+        toast.error('You can only edit events assigned to your production line')
+      }
+    }
   }
- 
-  // Handle slot selection (creating new event)
+
+  // UPDATED: Handle slot selection with date pre-fill
   const handleSelectSlot = ({ start, end }) => {
-    setSelectedEvent({
-      start,
-      end,
-      title: '',
-      description: '',
-      category: 'work',
-      priority: 'medium',
-      attendees: [],
-      location: '',
-      reminders: [{ type: 'popup', minutes: 15 }],
-      isAllDay: false,
-      isRecurring: false
-    })
-    setShowEventForm(true)
-  }
- 
+    if (userRole === 'supervisor') {
+      // Set start time to the clicked date at 8:00 AM
+      const startDate = new Date(start);
+      startDate.setHours(8, 0, 0, 0); // 8:00 AM
+      
+      // Set end time to the same date at 5:00 PM
+      const endDate = new Date(start);
+      endDate.setHours(17, 0, 0, 0); // 5:00 PM
+      
+      setSelectedEvent({
+        start: startDate,
+        end: endDate,
+        title: '',
+        description: '',
+        category: 'work',
+        priority: 'medium',
+        attendees: [],
+        location: '',
+        reminders: [{ type: 'popup', minutes: 15 }],
+        isAllDay: false,
+        isRecurring: false,
+        assignedLine: 'BE1',
+        status: 'UPCOMING'
+      });
+      setShowProductionForm(true);
+    } else {
+      toast.error('Only supervisors can schedule new jobs. Please contact your supervisor.');
+    }
+  };
+
   // Handle event creation
   const handleCreateEvent = async (eventData) => {
     try {
@@ -263,14 +365,14 @@ export default function CalendarView() {
       }
      
       toast.success('Event created successfully!')
-      loadEvents(true) // Refresh to get updated stats
+      loadEvents(true)
     } catch (error) {
       console.error('Error creating event:', error)
       setError(error.message)
       toast.error(error.message || 'Failed to create event')
     }
   }
- 
+
   // Handle event update
   const handleUpdateEvent = async (eventData) => {
     try {
@@ -286,14 +388,14 @@ export default function CalendarView() {
       }
      
       toast.success('Event updated successfully!')
-      loadEvents(true) // Refresh to get updated stats
+      loadEvents(true)
     } catch (error) {
       console.error('Error updating event:', error)
       setError(error.message)
       toast.error(error.message || 'Failed to update event')
     }
   }
- 
+
   // Handle event deletion
   const handleDeleteEvent = async (eventId) => {
     try {
@@ -309,14 +411,14 @@ export default function CalendarView() {
       }
      
       toast.success('Event deleted successfully!')
-      loadEvents(true) // Refresh to get updated stats
+      loadEvents(true)
     } catch (error) {
       console.error('Error deleting event:', error)
       setError(error.message)
       toast.error(error.message || 'Failed to delete event')
     }
   }
- 
+
   // Handle search with API
   const handleSearch = async (query) => {
     try {
@@ -338,7 +440,7 @@ export default function CalendarView() {
       setIsRefreshing(false)
     }
   }
- 
+
   // Handle category filter
   const handleCategoryFilter = async (category) => {
     try {
@@ -360,31 +462,60 @@ export default function CalendarView() {
       setIsRefreshing(false)
     }
   }
- 
+
   // Handle event filter change (owned/attending/all)
   const handleEventFilterChange = (filter) => {
     setEventFilter(filter)
     setSearchQuery('')
     setFilterCategory('all')
   }
- 
+
   // Handle date/month click from year view
   const handleDateClick = (date) => {
     setDate(date)
     setView('day')
   }
- 
+
   const handleMonthClick = (date) => {
     setDate(date)
     setView('month')
   }
- 
+
   // Handle retry connection
   const handleRetryConnection = () => {
     testApiConnection()
     loadEvents(true)
   }
- 
+
+  // NEW: Conditional rendering for separate edit form page
+  if (showEditFormPage && editOrderId) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-7xl mx-auto">
+          <div className="mb-6 flex items-center">
+            <button
+              onClick={handleCloseEditForm}
+              className="flex items-center text-blue-600 hover:text-blue-800 mr-4 p-2 rounded-lg hover:bg-blue-50 transition-colors"
+            >
+              <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+              Back to Calendar
+            </button>
+            <h1 className="text-2xl font-bold text-gray-900">Edit Production Order</h1>
+          </div>
+          
+          <div className="bg-white rounded-xl shadow-lg p-6">
+            <EditFormOperator 
+              onClose={handleCloseEditForm}
+              orderId={editOrderId}
+            />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -398,7 +529,7 @@ export default function CalendarView() {
       </div>
     )
   }
- 
+
   return (
     <div className="flex h-screen bg-gray-50">
       {/* Connection Status Banner */}
@@ -420,70 +551,88 @@ export default function CalendarView() {
           </div>
         </div>
       )}
- 
+
       {/* Sidebar */}
       {showSidebar && (
         <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
           {/* Sidebar Header */}
-          <div className="p-6 border-b border-gray-200">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-semibold text-gray-900">Renewsys Calendar</h2>
-                {currentUser && (
-                  <p className="text-sm text-gray-600 mt-1">
-                    {currentUser.name || currentUser.email}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-center space-x-2">
-                <div className={`flex items-center ${
-                  connectionStatus === 'connected' ? 'text-green-600' :
-                  connectionStatus === 'checking' ? 'text-yellow-600' : 'text-red-600'
-                }`}>
-                  {connectionStatus === 'connected' ? (
-                    <Wifi className="h-4 w-4" />
-                  ) : connectionStatus === 'checking' ? (
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-yellow-600"></div>
-                  ) : (
-                    <WifiOff className="h-4 w-4" />
-                  )}
-                </div>
-               
-                <button
-                  onClick={() => loadEvents(true)}
-                  disabled={isRefreshing}
-                  className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
-                >
-                  <RefreshCw className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
-                </button>
-              </div>
-            </div>
-           
-            <button
-              onClick={() => {
-                setSelectedEvent({
-                  start: new Date(),
-                  end: new Date(Date.now() + 60 * 60 * 1000),
-                  title: '',
-                  description: '',
-                  category: 'work',
-                  priority: 'medium',
-                  attendees: [],
-                  location: '',
-                  reminders: [{ type: 'popup', minutes: 15 }],
-                  isAllDay: false,
-                  isRecurring: false
-                })
-                setShowEventForm(true)
-              }}
-              disabled={connectionStatus === 'disconnected'}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              New Event
-            </button>
-          </div>
+        <div className="p-6 border-b border-gray-200">
+  {/* Back Button at the top */}
+  <button
+    onClick={() => window.history.back()}
+    className="flex items-center text-blue-600 hover:text-blue-800 px-3 py-2 rounded-lg hover:bg-blue-50 transition-colors mb-4 w-full justify-center"
+    title="Go back to previous page"
+  >
+    <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+    </svg>
+    Back to Dashboard
+  </button>
+
+  {/* Jobs Calendar section below */}
+  <div className="flex items-center justify-between mb-4">
+    <div>
+      <h2 className="text-lg font-semibold text-gray-900">Jobs Scheduler</h2>
+      {currentUser && (
+        <p className="text-sm text-gray-600 mt-1">
+          {currentUser.name || currentUser.email}
+        </p>
+      )}
+    </div>
+    <div className="flex items-center space-x-2">
+      <div className={`flex items-center ${
+        connectionStatus === 'connected' ? 'text-green-600' :
+        connectionStatus === 'checking' ? 'text-yellow-600' : 'text-red-600'
+      }`}>
+        {connectionStatus === 'connected' ? (
+          <Wifi className="h-4 w-4" />
+        ) : connectionStatus === 'checking' ? (
+          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-yellow-600"></div>
+        ) : (
+          <WifiOff className="h-4 w-4" />
+        )}
+      </div>
+     
+      <button
+        onClick={() => loadEvents(true)}
+        disabled={isRefreshing}
+        className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors disabled:opacity-50"
+      >
+        <RefreshCw className={`h-5 w-5 ${isRefreshing ? 'animate-spin' : ''}`} />
+      </button>
+    </div>
+  </div>
  
+  {userRole === 'supervisor' && (
+    <button
+      onClick={() => {
+        const now = new Date();
+        setSelectedEvent({
+          start: now,
+          end: new Date(now.getTime() + 2 * 60 * 60 * 1000),
+          title: '',
+          description: '',
+          category: 'work',
+          priority: 'medium',
+          attendees: [],
+          location: '',
+          reminders: [{ type: 'popup', minutes: 15 }],
+          isAllDay: false,
+          isRecurring: false,
+          assignedLine: 'BE1',
+          status: 'UPCOMING'
+        });
+        setShowProductionForm(true);
+      }}
+      disabled={connectionStatus === 'disconnected'}
+      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      <Plus className="h-4 w-4 mr-2" />
+      Schedule New Job
+    </button>
+  )}
+</div>
+
           {/* Collapsible Event Type Filter */}
           <div className="border-b border-gray-200">
             <button
@@ -517,7 +666,7 @@ export default function CalendarView() {
                   }`}
                 >
                   <User className="h-4 w-4 mr-2" />
-                  All My Events
+                  All My Jobs
                   {userStats && (
                     <span className="ml-auto bg-gray-200 text-gray-700 px-2 py-1 rounded-full text-xs">
                       {userStats.total}
@@ -561,7 +710,7 @@ export default function CalendarView() {
               </div>
             )}
           </div>
- 
+
           {/* Search */}
           <div className="p-6 border-b border-gray-200">
             <div className="relative">
@@ -570,7 +719,7 @@ export default function CalendarView() {
               </div>
               <input
                 type="text"
-                placeholder="Search events..."
+                placeholder="Search jobs..."
                 value={searchQuery}
                 onChange={(e) => handleSearch(e.target.value)}
                 disabled={connectionStatus === 'disconnected'}
@@ -578,9 +727,9 @@ export default function CalendarView() {
               />
             </div>
           </div>
- 
+
           {/* Collapsible Category Filter */}
-          <div className="border-b border-gray-200">
+          {/* <div className="border-b border-gray-200">
             <button
               onClick={() => toggleSection('category')}
               className="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
@@ -634,8 +783,8 @@ export default function CalendarView() {
                 </div>
               </div>
             )}
-          </div>
- 
+          </div> */}
+
           {/* Error Display */}
           {error && (
             <div className="p-6 border-b border-gray-200">
@@ -650,7 +799,7 @@ export default function CalendarView() {
               </div>
             </div>
           )}
- 
+
           {/* Collapsible Legend */}
           <div className="border-b border-gray-200">
             <button
@@ -689,14 +838,14 @@ export default function CalendarView() {
                     <div className="flex items-center">
                       <div className="w-3 h-3 bg-gray-500 rounded mr-2"></div>
                       <User className="h-3 w-3 mr-1 text-gray-500" />
-                      <span className="text-gray-600">Other events</span>
+                      <span className="text-gray-600">Other jobs</span>
                     </div>
                   </div>
                 </div>
               </div>
             )}
           </div>
- 
+
           {/* Event List */}
           <div className="flex-1 overflow-y-auto">
             <EventList
@@ -707,7 +856,7 @@ export default function CalendarView() {
           </div>
         </div>
       )}
- 
+
       {/* Main Content */}
       <div className={`flex-1 flex flex-col overflow-scroll ${connectionStatus === 'disconnected' ? 'mt-12' : ''}`}>
         {/* Calendar Toolbar */}
@@ -720,8 +869,9 @@ export default function CalendarView() {
           showSidebar={showSidebar}
           layout={calendarLayout}
           onLayoutChange={setCalendarLayout}
+          userRole={userRole} // ✅ ADD THIS PROP
         />
- 
+
         {/* Calendar Content */}
         <div className="flex-1 p-6">
           {calendarLayout === 'calendar' ? (
@@ -747,21 +897,28 @@ export default function CalendarView() {
                   onView={setView}
                   onSelectEvent={handleSelectEvent}
                   onSelectSlot={handleSelectSlot}
-                  selectable={connectionStatus === 'connected'}
-                  eventPropGetter={eventStyleGetter}
+                  selectable={connectionStatus === 'connected' && userRole === 'supervisor'}
                   style={{ height: '100%' }}
+                  eventPropGetter={eventStyleGetter}
                   components={{
                     event: ({ event }) => (
                       <div className="flex items-center space-x-1 text-xs">
+                        <span className="text-xs">
+                          {apiHelpers.getStatusIcon(event.status)}
+                        </span>
+                        
                         {event.userRelationship === 'owner' && (
-                          <Crown className="h-3 w-3" />
+                          <Crown className="h-3 w-3 text-blue-600" />
                         )}
                         {event.userRelationship === 'attendee' && (
-                          <UserCheck className="h-3 w-3" />
+                          <UserCheck className="h-3 w-3 text-green-600" />
                         )}
-                        <span className="truncate">{event.title}</span>
-                        {event.location && <MapPin className="h-3 w-3" />}
-                        {event.attendees && event.attendees.length > 0 && <Users className="h-3 w-3" />}
+                        
+                        <span className="truncate flex-1">{event.title}</span>
+                        
+                        {event.assignedLine && (
+                          <span className="text-xs bg-gray-200 px-1 rounded">#{event.assignedLine}</span>
+                        )}
                       </div>
                     )
                   }}
@@ -778,8 +935,8 @@ export default function CalendarView() {
                     time: 'Time',
                     event: 'Event',
                     noEventsInRange: connectionStatus === 'disconnected' ?
-                      'Unable to load events. Please check your connection.' :
-                      'No events in this range.',
+                      'Unable to load jobs. Please check your connection.' :
+                      'No jobs in this range.',
                     showMore: total => `+${total} more`
                   }}
                 />
@@ -797,7 +954,7 @@ export default function CalendarView() {
           )}
         </div>
       </div>
- 
+
       {/* Modals */}
       {showEventModal && selectedEvent && (
         <EventModal
@@ -813,7 +970,7 @@ export default function CalendarView() {
           onDelete={() => handleDeleteEvent(selectedEvent.id)}
         />
       )}
- 
+
       {showEventForm && selectedEvent && (
         <EventForm
           event={selectedEvent}
@@ -824,7 +981,60 @@ export default function CalendarView() {
           onSave={selectedEvent.id ? handleUpdateEvent : handleCreateEvent}
         />
       )}
+
+      {/* UPDATED: Production Planning Form Modal with prefill */}
+      {showProductionForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="relative bg-white rounded-xl shadow-lg w-full max-w-4xl max-h-[90vh] overflow-auto">
+            <button
+              onClick={() => {
+                setShowProductionForm(false);
+                setSelectedEvent(null);
+              }}
+              className="absolute top-4 right-4 bg-gray-100 hover:bg-gray-200 p-1.5 rounded-full z-10"
+              aria-label="Close"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+
+            <ProductionPlanningForm
+              onClose={() => {
+                setShowProductionForm(false);
+                setSelectedEvent(null);
+                loadEvents(true);
+              }}
+              prefill={{
+                start: selectedEvent?.start?.toISOString().slice(0, 16),
+                end: selectedEvent?.end?.toISOString().slice(0, 16)
+              }}
+              onSave={async (jobData) => {
+                try {
+                  const eventData = {
+                    title: jobData.title,
+                    start: jobData.start,
+                    end: jobData.end,
+                    location: jobData.line,
+                    category: 'work',
+                    priority: 'medium',
+                    isAllDay: false,
+                    isRecurring: jobData.isRecurring,
+                    attendees: [],
+                    description: `Production job for: ${jobData.title}`,
+                    reminders: [{ type: 'popup', minutes: 15 }]
+                  };
+                  await calendarAPI.createEvent(eventData);
+                  toast.success('Production job and calendar event created!');
+                } catch (error) {
+                  toast.error('Failed to create calendar event: ' + error.message);
+                  throw error;
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   )
 }
- 

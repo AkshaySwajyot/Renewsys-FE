@@ -38,6 +38,22 @@ export const normalizeRole = (role) => {
       return 'HEAD_MECH_MAINTENANCE';
     case 'PLANT_HOD':
       return 'PLANT_HOD';
+    // NEW ROLES
+    case 'SITE_SUPERVISOR':
+      return 'SITE_SUPERVISOR';
+    case 'OPERATOR_POE':
+    case 'BE1':
+      return 'OPERATOR_POE';
+    case 'OPERATOR_EPE':
+    case 'BE2':
+      return 'OPERATOR_EPE';
+    case 'OPERATOR_BE':
+    case 'BE6':
+      return 'OPERATOR_BE';
+   case 'QUALITY_ANALYST':
+  return 'QUALITY_ANALYST';  // ✅ Return uppercase constant
+case 'PRODUCTION_SUPERVISOR':
+  return 'PRODUCTION_SUPERVISOR';  // ✅ Return uppercase constant
     default:
       return upperRole;
   }
@@ -76,11 +92,24 @@ export const getRoleDisplayName = (role) => {
       return 'Head Mech. Maintenance';
     case 'PLANT_HOD':
       return 'Plant HOD';
+    // NEW ROLES - Display names as requested
+    case 'SITE_SUPERVISOR':
+      return 'Site-Supervisor';
+    case 'OPERATOR_POE':
+      return 'BE1';
+    case 'OPERATOR_EPE':
+      return 'BE2';
+    case 'OPERATOR_BE':
+      return 'BE6';
     // Fallback for old role names
     case 'SHIFT_INCHARGE':
       return 'Shift Engineer';
     case 'QUALITY_ENGINEER':
       return 'Quality Manager';
+    case 'QUALITY_ANALYST':
+      return 'Quality Analyst';
+    case 'PRODUCTION_SUPERVISOR':
+      return 'Production Supervisor'
     default:
       return role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase() : 'User';
   }
@@ -93,6 +122,7 @@ export const isOperator = (role) => {
   const normalizedRole = normalizeRole(role);
   return normalizedRole === 'SHIFT_ENGINEER' || role === 'operator';
 };
+
 
 export const isQA = (role) => {
   const normalizedRole = normalizeRole(role);
@@ -149,11 +179,38 @@ export const isHOD = (role) => {
   return normalizedRole === 'HOD' || role === 'hod';
 };
 
-/**
- * Get dashboard path based on user role
- * @param {object} user - User object with role property
- * @returns {string} - Dashboard path
- */
+// NEW ROLE CHECKERS
+export const isSiteSupervisor = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'SITE_SUPERVISOR';
+};
+
+export const isOperatorPOE = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'OPERATOR_POE';
+};
+
+export const isOperatorEPE = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'OPERATOR_EPE';
+};
+
+export const isOperatorBE = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'OPERATOR_BE';
+};
+
+export const isQualityAnalyst = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'QUALITY_ANALYST';  // ✅ use normalizedRole
+}
+
+export const isProductionSupervisor = (role) => {
+  const normalizedRole = normalizeRole(role);
+  return normalizedRole === 'PRODUCTION_SUPERVISOR';  // ✅ use normalizedRole
+}
+
+
 /**
  * Get dashboard path based on user role AND department
  * @param {object} user - User object with role and department properties
@@ -165,16 +222,39 @@ export const getDashboardPath = (user) => {
   // Extract role and department (handle both string and object formats)
   const rawRole = typeof user === 'string' ? user : (user?.role || user);
   const rawDept = user?.department;
+const normalizedDept = rawDept?.toUpperCase() || "";
 
-  // Normalize role
-  const normalizedRole = normalizeRole(
-    typeof rawRole === 'object' ? (rawRole?.name || '') : (rawRole || '')
-  );
+// Normalize role
+const normalizedRole = normalizeRole(
+  typeof rawRole === 'object' ? (rawRole?.name || '') : (rawRole || '')
+);
 
-  // Normalize department (use displayName if object, else use as-is)
-  const normalizedDept = typeof rawDept === 'object' 
-    ? (rawDept?.displayName || rawDept?.name || '').toUpperCase()
-    : (rawDept || '').toUpperCase();
+if (normalizedRole === 'QUALITY_ANALYST' || normalizedRole === 'PRODUCTION_SUPERVISOR') {
+    return '/conical-mixing/dashboard';
+  }
+
+  // NEW LINE-BASED ROUTING
+  if (normalizedRole === 'SITE_SUPERVISOR') {
+    return '/dashboard/site-supervisor';
+  }
+  if (normalizedRole === 'OPERATOR_POE') {
+    return '/dashboard/be1';
+  }
+  if (normalizedRole === 'OPERATOR_EPE') {
+    return '/dashboard/be2';
+  }
+  if (normalizedRole === 'OPERATOR_BE') {
+    return '/dashboard/be6';
+  }
+
+  if(normalizeRole === 'QUALITY_ANALYST'){
+    return '/conical-mixing/qta'
+  }
+  if(normalizeRole === 'PRODUCTION_SUPERVISOR'){
+    return '/conical-mixing/ps'
+  }
+
+  // OLD ROUTING (COMMENTED OUT - KEEP FOR REFERENCE)
 
   // Admins always go to main dashboard
   if (normalizedRole === 'ADMIN' || normalizedRole === 'ADMIN') {
@@ -185,13 +265,14 @@ export const getDashboardPath = (user) => {
   }
 
   // Department-specific dashboards (case-insensitive match)
-  if (normalizedDept.includes('IN-PROCESS') || normalizedDept === 'IP') {
+  if (normalizedDept?.includes('IN-PROCESS') || normalizedDept === 'IP')
+{
     return '/dashboard/renewsys';
   }
-  if (normalizedDept.includes('FINISHED GOODS') || normalizedDept === 'FG') {
+  if (normalizedDept?.includes('FINISHED GOODS') || normalizedDept === 'FG') {
     return '/dashboard/fg';
   }
-  if (normalizedDept.includes('PROCESS AUDIT') || normalizedDept === 'PA') {
+  if (normalizedDept?.includes('PROCESS AUDIT') || normalizedDept === 'PA') {
     return '/dashboard/pa';
   }
 
@@ -201,8 +282,11 @@ export const getDashboardPath = (user) => {
   if (normalizedRole === 'QUALITY_HOD') return '/avp';
   if (normalizedRole === 'MANAGER') return '/manager';
 
+  
+  
+
   // Default fallback
-  return '/dashboard';
+  return '/dashboard/site-supervisor';
 };
 
 /**
@@ -220,26 +304,47 @@ export const ALL_ROLES = [
   'HOD',
   'HEAD_OPERATIONS',
   'HEAD_MECH_MAINTENANCE',
-  'PLANT_HOD'
+  'PLANT_HOD',
+  // NEW ROLES
+  'SITE_SUPERVISOR',
+  'OPERATOR_POE',
+  'OPERATOR_EPE',
+  'OPERATOR_BE',
+  'PRODUCTION_SUPERVISOR',
+  'QUALITY_ANALYST'
 ];
 
 /**
  * Role mapping for login form options
+ * ONLY SHOW THE 4 NEW ROLES AS REQUESTED
  */
 export const LOGIN_ROLE_OPTIONS = [
+  // OLD ROLES (COMMENTED OUT)
+  
   // { value: 'operator', label: 'Shift Engineer', role: 'SHIFT_ENGINEER' },
   // { value: 'qa', label: 'Quality Manager', role: 'QUALITY_MANAGER' },
   // { value: 'avp', label: 'Quality HOD', role: 'QUALITY_HOD' },
-  { value: 'master', label: 'Master', role: 'MASTER' },
+  { value: 'master', label: 'PPC Master', role: 'MASTER' },
   // { value: 'manager', label: 'Manager', role: 'MANAGER' },
-  { value: 'admin', label: 'Admin', role: 'ADMIN' },
+  // { value: 'admin', label: 'Admin', role: 'ADMIN' },
   // { value: 'user', label: 'User', role: 'USER' },
-  // Additional roles from backend User.Role
   { value: 'initiator', label: 'Initiator', role: 'INITIATOR' },
   { value: 'hod', label: 'HOD', role: 'HOD' },
   // { value: 'head_ops', label: 'Head Operations', role: 'HEAD_OPERATIONS' },
   // { value: 'head_mech', label: 'Head Mech. Maintenance', role: 'HEAD_MECH_MAINTENANCE' },
   // { value: 'plant_hod', label: 'Plant HOD', role: 'PLANT_HOD' }
+  
+  
+  // NEW ROLES - ONLY THESE 4 ACTIVE
+  { value: 'site-supervisor', label: 'Site-Supervisor', role: 'SITE_SUPERVISOR' },
+  { value: 'be1', label: 'BE1-Operator', role: 'OPERATOR_POE' },
+  { value: 'be2', label: 'BE2-Operator', role: 'OPERATOR_EPE' },
+  { value: 'be6', label: 'BE6-Operator', role: 'OPERATOR_BE' },
+
+  { value: 'quality-analyst', label: 'Quality Analyst', role: 'QUALITY_ANALYST' },
+  { value: 'production-supervisor', label: 'Production Supervisor', role: 'PRODUCTION_SUPERVISOR' }
+
+  
 ];
 
 /**
@@ -261,7 +366,12 @@ export const hasPermission = (userRole, requiredRole) => {
     'HOD': 9,
     'HEAD_OPERATIONS': 10,
     'HEAD_MECH_MAINTENANCE': 10,
-    'PLANT_HOD': 11
+    'PLANT_HOD': 11,
+    // NEW ROLES
+    'OPERATOR_POE': 12,
+    'OPERATOR_EPE': 12,
+    'OPERATOR_BE': 12,
+    'SITE_SUPERVISOR': 13
   };
   
   const userLevel = roleHierarchy[normalizeRole(userRole)] || 0;
@@ -301,9 +411,42 @@ export const getAccessibleFormTypes = (userRole) => {
     case 'SHIFT_ENGINEER':
       // QA and Operators have access to basic operational forms
       return basicForms;
+    // NEW ROLES
+    case 'SITE_SUPERVISOR':
+      return [...basicForms, 'job-assignment'];
+    case 'OPERATOR_POE':
+    case 'OPERATOR_EPE':
+    case 'OPERATOR_BE':
+      return [...basicForms, 'job-update'];
     default:
       return basicForms;
   }
 };
 
+/**
+ * Get line assignment for operator
+ * @param {string} username - Username
+ * @returns {string} - Line name
+ */
+export const getOperatorLine = (username) => {
+  const lineMapping = {
+    'VK@SYSTEM.COM': 'BE1',
+    'SM@SYSTEM.COM': 'BE2', 
+    'DR@SYSTEM.COM': 'BE6'
+  };
+  
+  return lineMapping[username.toUpperCase()] || null;
+};
 
+/**
+ * Check if user is assigned to specific line
+ * @param {object} user - User object
+ * @param {string} line - Line to check
+ * @returns {boolean} - Whether user is assigned to line
+ */
+export const isUserAssignedToLine = (user, line) => {
+  if (!user || !user.username) return false;
+  
+  const userLine = getOperatorLine(user.username);
+  return userLine === line;
+};

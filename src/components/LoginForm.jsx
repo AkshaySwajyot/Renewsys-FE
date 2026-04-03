@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { authAPI } from './services/api';
-import logo from '../assets/Qsutra_RMS_Square_Blue.png';
+import logo from '../assets/QsutraMXSquareImage.png';
 import logo2 from '../assets/RenewsysLogo.png';
 import { Eye, EyeOff, Lock, User, ChevronDown } from 'lucide-react';
 import { LOGIN_ROLE_OPTIONS } from '../components/utils/roleUtils';
@@ -79,15 +79,15 @@ const LoginForm = ({ onLogin }) => {
             <img
               src={logo}
               alt="Qsutra RMS Logo"
-              className="w-[160px] h-auto opacity-95"
+              className="w-auto h-60 opacity-95"
               loading="lazy"
             />
           </div>
 
           <h1 className="text-2xl font-bold text-white leading-tight mb-2">
-            Qsutra - Records Management System
+          Qsutra - Manufacturing Excellence 
           </h1>
-          <h3 className="text-blue-100 text-sm mb-6"> Qsutra - Ver 2.0.1 (7th April, 2025)</h3>
+          <h3 className="text-blue-100 text-sm mb-6">Ver 2.0.1 (7th April, 2025)</h3>
 
           <p className="text-blue-100 text-xs leading-relaxed space-y-2">
             <span>International copyright laws and treaties for Intellectual Property govern & protect this computer program.</span>
@@ -112,16 +112,15 @@ const LoginForm = ({ onLogin }) => {
             <img
               src={logo2}
               alt="API Steel Logo"
-              className="w-40 h-auto opacity-90 drop-shadow-lg"
+              className="w-60 h-auto opacity-90 drop-shadow-lg"
               loading="lazy"
             />
           </div>
 
           {/* Title & Subtitle */}
           <div className="text-center space-y-1">
-            <h1 className="text-3xl  text-gray-900">RenewSys Login</h1>
+            <h1 className="text-4xl  text-gray-900">PPC Login</h1>
             <p className="text-gray-500 text-sm leading-relaxed">
-              Sign in to access your secure dashboard
             </p>
           </div>
 
@@ -142,7 +141,7 @@ const LoginForm = ({ onLogin }) => {
             {/* Role Selector — Enhanced with Icon + Custom Arrow */}
             <div className="relative">
               <label htmlFor="selectedField" className="block text-sm font-medium text-gray-700 mb-1">
-                Select Role
+                 Role
               </label>
               <div className="relative">
                 <select
@@ -153,7 +152,7 @@ const LoginForm = ({ onLogin }) => {
                   disabled={isSubmitting}
                   {...register("selectedField", { required: "Role selection is required" })}
                 >
-                  <option value="">Select Role</option>
+                  <option value="">Select</option>
                   {LOGIN_ROLE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -161,7 +160,7 @@ const LoginForm = ({ onLogin }) => {
                   ))}
                 </select>
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
-                  <ChevronDown className="h-5 w-5 text-gray-400" />
+                  {/* <ChevronDown className="h-5 w-5 text-gray-400" /> */}
                 </div>
                 <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
                   <User className="h-5 w-5 text-pink-400" />
@@ -288,7 +287,7 @@ const LoginForm = ({ onLogin }) => {
           {/* Footer Note */}
           <div className="text-center pt-4">
             <p className="text-xs text-gray-400">
-              © 2025 API RMS | All rights reserved
+              © 2025 Swajyot Technologies | All rights reserved
             </p>
           </div>
         </div>

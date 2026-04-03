@@ -24,6 +24,11 @@ const AdminSidebar = ({ user, onLogout, activeSection, setActiveSection, isColla
         icon: <FaUsers size={18} />,
       },
       {
+        id: 'line-management',
+        label: 'Line Management',
+        icon: <FaList size={18} />,
+      },
+      {
         id: 'logo-mgmt',
         label: 'Logo Management',
         icon: <FaImage size={18} />,

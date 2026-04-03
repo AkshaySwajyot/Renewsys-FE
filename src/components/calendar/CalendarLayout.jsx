@@ -11,13 +11,7 @@ import logoUrl from  '../../assets/RenewsysLogo.png';
 // Footer component
 const Footer = () => {
   return (
-    <footer style={{ background: '#005797' }} className="text-white py-3 text-center w-full mt-auto">
-      <div className="container mx-auto">
-        <p className="text-xs">
-          Intellectual Property of Swajyot Technologies. All Rights Reserved.
-        </p>
-      </div>
-    </footer>
+    null
   );
 };
 
@@ -72,7 +66,7 @@ const CalendarLayout = ({ user, onLogout, children }) => {
             <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center overflow-hidden">
               {user?.id ? (
                 <img
-                  src={`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${user.id}/profile-photo`}
+                  src={`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${user.id}/profile-photo`}
                   alt="User Avatar"
                   className="w-10 h-10 object-cover"
                   onError={e => { e.target.onerror = null; e.target.style.display = 'none'; }}
@@ -87,13 +81,13 @@ const CalendarLayout = ({ user, onLogout, children }) => {
                 </svg>
               )}
             </div>
-            <div className="flex flex-col text-white mr-4">
+              <div className="flex flex-col text-white mr-4 cursor-pointer" onClick={() => setProfileOpen(v => !v)}>
               <p className="text-white font-medium">
                 {/* Remove prefix like Mr., Mrs., etc. from user name */}
                 {(user?.name || 'Unknown User').replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Miss|Shri|Smt)\s+/i, '')}
               </p>
               <span className="text-xs text-white">
-                {getRoleDisplayName(user?.role)}
+                {user?.role === 'SITE_SUPERVISOR' ? 'Site-1 Supervisor' : getRoleDisplayName(user?.role)}
               </span>
             </div>
             {/* Logout Button */}

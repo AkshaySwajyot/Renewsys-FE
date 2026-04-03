@@ -12,7 +12,7 @@ export const useWebSocket = (groupId, onMessageReceived) => {
   const connect = useCallback(() => {
     if (stompClient?.connected) return;
     try {
-      const socket = new SockJS('https://qsutrarmsclm.hub.swajyot.co.in:8441/ws');
+      const socket = new SockJS('https://qsutrarmsclm.hub.swajyot.co.in:8472/ws');
       stompClient = new Client({
         webSocketFactory: () => socket,
         reconnectDelay: 5000,

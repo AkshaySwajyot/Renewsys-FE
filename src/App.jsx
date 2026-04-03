@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState,lazy,Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation, Link } from 'react-router-dom';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import LoginForm from './components/LoginForm';
-import OperatorDashboard from './components/dashboards/OperatorDashboard';
+// import OperatorDashboard from './components/dashboards/OperatorDashboard';
 import AVPDashboard from './components/dashboards/AVPDashboard';
 import MasterDashboard from './components/dashboards/MasterDashboard';
 import InspectionFormList from './components/InspectionFormList';
@@ -43,14 +43,34 @@ import EightDLanding from './components/EightDLanding';
 import RenewSysDash from './pages/RenewSysDash';
 import Annexure1 from './components/comform/Annexure1';
 import AnnexureLanding from './components/comform/AnnexureLandingHeat';
+import IPDashboard from "./components/dashboards/IPDashboard"; 
+import FGDashboard from "./components/dashboards/FGDashboard";
+import PADashboard from "./components/dashboards/PADashboard";
 
-// ✅ NEW: Import department dashboards
-import IPDashboard  from './components/dashboards/IPDashboard';
-import FGDashboard from './components/dashboards/FGDashboard';
-import PADashboard from './components/dashboards/PADashboard';
+// import FAIPreview from './components/comform/FAIPreview';
 
- import ReminderPopup from './components/ReminderPopup';
+// import ConicalMixingDashboard from ""./components/comform/ConicalMixingDash";
+import ConicalMixingDashboard from './components/comform/ConicalMixingDash';
 
+import EVAEncapsulant from './components/comform/EVAEncapsulant';
+import POEEncapsulant from './components/comform/POEEncapsulant';
+import EPEEncapsulant from './components/comform/EPEEncapsulant';
+
+
+
+const FAIDash = lazy(() => import("./components/comform/FAIDash"));
+const FAIForm = lazy(() => import("./components/comform/FAIForm"));
+const FAIPreview = lazy(() => import("./components/comform/FAIPreview"));
+
+
+// ✅ NEW: Import line dashboards
+// import BE1Dashboard from './components/dashboards/BE1Dashboard';
+// import BE2Dashboard from './components/dashboards/BE2Dashboard';
+// import BE6Dashboard from './components/dashboards/BE6Dashboard';
+
+import OperatorDashboard from './components/comform/OperatorDashboard';
+
+import ReminderPopup from './components/ReminderPopup';
 
 // Import role utilities
 import {
@@ -61,13 +81,19 @@ import {
   isAVP,
   isMaster,
   isManager,
-  isAdmin
+  isAdmin,
+  isSiteSupervisor,
+  isOperatorPOE,
+  isOperatorEPE,
+  isOperatorBE,
+   isQualityAnalyst,  
+  isProductionSupervisor 
 } from './components/utils/roleUtils';
 
 import logoUrl from './assets/JSWSTEEL.NS-5d2dda26.png';
 
 // Forum components
-import GroupThreads from './components/forum/GroupThreads';
+import GroupThreads from './components/forum/GroupManagementModal';
 
 // Footer component
 const Footer = () => {
@@ -120,6 +146,8 @@ const isMocAllowed = (user) => {
   const isHeadOps = normalizedRole === 'HEAD_OPERATIONS';
   const isHeadMech = normalizedRole === 'HEAD_MECH_MAINTENANCE';
   const isOperationsDept = normalizedDepartment === 'OPERATIONS';
+
+
 
   return (
     isAdmin ||
@@ -220,7 +248,97 @@ const AuthRouter = () => {
         }
       />
 
-      {/* ✅ NEW: Department-Specific Dashboards */}
+      {/* ✅ NEW: LINE-BASED DASHBOARDS */}
+      {/* // ✅ UPDATED: Site Supervisor Route - Redirect directly to OperatorDashboard */}
+<Route
+  path="/dashboard/site-supervisor"
+  element={
+    <ProtectedRoute requireAuth={true} isAllowed={isSiteSupervisor(user?.role)}>
+      <Navbar user={user} onLogout={logout}>
+        <OperatorDashboard user={user} onLogout={logout} />
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+{/* // Add this import at the top with other lazy imports */}
+
+{/* // Add this route in the Routes section (around line 400-450 in your App.js) */}
+<Route
+  path="/faidash"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <Suspense fallback={<div className="p-6 text-center">Loading First Article Inspection...</div>}>
+          <FAIDash />
+        </Suspense>
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+
+<Route
+  path="/fai-form"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <Suspense fallback={<div className="p-6 text-center">Loading FAI Form...</div>}>
+          <FAIForm />
+        </Suspense>
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/fai-preview"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <Suspense fallback={<div className="p-6 text-center">Loading FAI Preview...</div>}>
+          <FAIPreview />
+        </Suspense>
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+      <Route
+        path="/dashboard/be1"
+        element={
+          <ProtectedRoute requireAuth={true} isAllowed={isOperatorPOE(user?.role)}>
+            <Navbar user={user} onLogout={logout}>
+              <OperatorDashboard user={user} onLogout={logout} />
+            </Navbar>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/dashboard/be2"
+        element={
+          <ProtectedRoute requireAuth={true} isAllowed={isOperatorEPE(user?.role)}>
+            <Navbar user={user} onLogout={logout}>
+              <OperatorDashboard user={user} onLogout={logout} />
+            </Navbar>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/dashboard/be6"
+        element={
+          <ProtectedRoute requireAuth={true} isAllowed={isOperatorBE(user?.role)}>
+            <Navbar user={user} onLogout={logout}>
+              <OperatorDashboard user={user} onLogout={logout} />
+            </Navbar>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* OLD DEPARTMENT DASHBOARDS (COMMENTED OUT) */}
+      
       <Route
         path=""
         element={
@@ -247,6 +365,71 @@ const AuthRouter = () => {
           </ProtectedRoute>
         }
       />
+
+      {/* // Add import */}
+
+{/* // Add this route (replace the individual ones) */}
+<Route
+  path="/conical-mixing/dashboard"
+  element={
+    <ProtectedRoute requireAuth={true} 
+      isAllowed={isQualityAnalyst(user?.role) || isProductionSupervisor(user?.role)}>
+      <Navbar user={user} onLogout={logout}>
+        <ConicalMixingDashboard user={user} />
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+{/* // Also add placeholder routes for the form links */}
+<Route
+  path="/forms/conical-mixing/:type"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <div className="p-6">
+          <h2 className="text-2xl font-bold mb-4">Conical Mixing Form - Coming Soon</h2>
+          <p>This form implementation is in development.</p>
+        </div>
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+     
+
+{/* Conical Mixing Forms */}
+<Route
+  path="/forms/conical-mixing/eva"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <EVAEncapsulant />
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/forms/conical-mixing/poe"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <POEEncapsulant />
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/forms/conical-mixing/epe"
+  element={
+    <ProtectedRoute requireAuth={true}>
+      <Navbar user={user} onLogout={logout}>
+        <EPEEncapsulant />
+      </Navbar>
+    </ProtectedRoute>
+  }
+/>
 
       {/* Main Admin Dashboard */}
       <Route
@@ -288,7 +471,8 @@ const AuthRouter = () => {
         }
       />
 
-      {/* Legacy role-based routes */}
+      {/* Legacy role-based routes (COMMENTED OUT) */}
+      
       <Route
         path="/operator"
         element={
@@ -328,13 +512,13 @@ const AuthRouter = () => {
         }
       />
 
-    <Route path="/master" element={
-        isMaster(user?.role) ? (
-          <Layout user={user}>
-            <MasterDashboard user={user} onLogout={logout} />
-          </Layout>
-        ) : <Navigate to="/" replace />
-      } />
+      <Route path="/master" element={
+          isMaster(user?.role) ? (
+            <Layout user={user}>
+              <MasterDashboard user={user} onLogout={logout} />
+            </Layout>
+          ) : <Navigate to="/" replace />
+        } />
 
       <Route
         path="/manager"
@@ -361,6 +545,7 @@ const AuthRouter = () => {
           )
         }
       />
+      
 
       {/* Form Lists */}
       <Route
@@ -632,7 +817,6 @@ const LoginPage = () => {
 
 // Main app with auth context provider
 const App = () => {
- 
   return (
     <AuthProvider>
       <Router>

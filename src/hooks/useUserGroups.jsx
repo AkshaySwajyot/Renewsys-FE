@@ -1,6 +1,6 @@
 // src/hooks/useUserGroups.jsx
 import { useState, useEffect } from "react";
-import { fetchUserGroups } from "../components/services/forumapi";
+import { fetchUserGroups } from "../components/forum/Api/forumapi";
 
 export const useUserGroups = (userEmail) => {
   const [groups, setGroups] = useState([]);

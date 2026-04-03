@@ -1,4 +1,4 @@
-// src/components/comform/InspectionForm.jsx
+// src/components/comform/RenewSys.jsx
 import React, { useEffect, useState, useCallback, useMemo,useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
@@ -6,8 +6,9 @@ import { useNavigate } from "react-router-dom";
 import Logo from '../../assets/RenewsysLogo.png';
 import signatureImg from "../../assets/OperatorSign.png";
 import { addGelContentReminder, updateGelContentReminder } from '../services/api.jsx'; // ← ADD THIS
-import EmailNotificationModal from './EmailNotificationModal';
 // import { NotificationControl } from "../components/NotificationControl.jsx";
+
+import EmailNotificationModal from './EmailNotificationModal';
 import {
   ClipboardList,
   FileText,
@@ -20,11 +21,11 @@ import {
   Ruler,
   Repeat,
   Eye,
-  Factory,
-  ArrowLeft // ✅ ADD THIS
+  Factory // ✅ Factory icon retained
 } from "lucide-react";
-
+import { fetchLineGroups } from "../forum/Api/forumapi";
 // 📊 INSPECTION ROWS DATA (PRE-FILLED)
+
 const inspectionRowsData = [
   {
     sn: "1",
@@ -167,13 +168,11 @@ const inspectionRowsData = [
     spec: "Scotch tape -No Delamination on Backsheet"
   }
 ];
-
 // Static rows for report view
 const staticRows = inspectionRowsData.map(row => ({
   ...row,
   sn: parseInt(row.sn)
 }));
-
 export default function InspectionForm({ onClose, editInspectionId }) {
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -183,12 +182,31 @@ export default function InspectionForm({ onClose, editInspectionId }) {
   const [viewType, setViewType] = useState("normal");
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  // 🔁 Live time for countdown
 const workOrderInputRef = useRef(null);
-const rollNoInputRef = useRef(null);
+
+const materialType = "POE";
+
+  const [dynamicLogo, setDynamicLogo] = useState(null);
+
+  const [currentTime, setCurrentTime] = useState(Date.now());
+
   const [showEmailModal, setShowEmailModal] = useState(false);
 
-  // 🔁 Live time for countdown
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  // Helper to get field value (only actual1 used)
+const getFieldValue = (sn, field) => {
+  const row = formData?.rows?.[String(sn)];
+  if (!row) return "—";
+  if (field === 'actual1') {
+    const value = row['actual'];
+    return value === null || value === undefined || value === "" ? "—" : value;
+  }
+  if (field.startsWith('actual') && field !== 'actual1') {
+    return "—";
+  }
+  const value = row[field];
+  return value === null || value === undefined || value === "" ? "—" : value;
+};
 
   useEffect(() => {
     const timerId = setInterval(() => {
@@ -196,15 +214,15 @@ const rollNoInputRef = useRef(null);
     }, 1000);
     return () => clearInterval(timerId);
   }, []);
-
   const initialRows = inspectionRowsData.reduce((acc, row) => {
     acc[row.sn] = { actual: "", remarks: "" };
     return acc;
   }, {});
-
   const [formData, setFormData] = useState({
     product: "",
     line: "",
+    lineGroupId: null,
+    lineGroupName: "",
     date: new Date().toISOString().split('T')[0],
     shift: "",
     workOrder: "",
@@ -216,14 +234,48 @@ const rollNoInputRef = useRef(null);
     checkedTime: new Date().toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit' }),
     startTime: null, // ✅ Added startTime
   });
-const moveCursorToEnd = (input) => {
-  if (input) {
-    setTimeout(() => {
-      const { value } = input;
-      input.setSelectionRange(value.length, value.length);
-    }, 0);
-  }
-};
+  const [lineGroups, setLineGroups] = useState([]);
+  const [lineGroupsLoading, setLineGroupsLoading] = useState(false);
+  const [lineGroupsError, setLineGroupsError] = useState(null);
+
+  useEffect(() => {
+    const loadLineGroups = async () => {
+      setLineGroupsLoading(true);
+      try {
+        const groups = await fetchLineGroups();
+        setLineGroups(Array.isArray(groups) ? groups : []);
+        setLineGroupsError(null);
+      } catch (err) {
+        console.error("Failed to load line groups", err);
+        setLineGroupsError("Unable to load line configurations. Please contact Master.");
+      } finally {
+        setLineGroupsLoading(false);
+      }
+    };
+    loadLineGroups();
+  }, []);
+
+  const lineOptions = useMemo(
+    () =>
+      lineGroups
+        .filter((group) => group?.lineCode)
+        .map((group) => ({
+          code: group.lineCode,
+          label: group.lineName || group.groupName || group.lineCode,
+          groupId: group.groupId,
+        })),
+    [lineGroups]
+  );
+
+  const handleLineSelect = (value) => {
+    const selected = lineOptions.find((opt) => opt.code === value);
+    setFormData((prev) => ({
+      ...prev,
+      line: value,
+      lineGroupId: selected?.groupId || null,
+      lineGroupName: selected?.label || "",
+    }));
+  };
   // Load user and existing inspection
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -243,28 +295,31 @@ const moveCursorToEnd = (input) => {
       loadExistingInspection(editInspectionId);
     }
   }, [editInspectionId]);
-
   const loadExistingInspection = async (id) => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data/${id}`);
+      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
       if (response.data.success) {
         const existingData = JSON.parse(response.data.data.jsonContent);
-        setFormData(prev => ({
-          ...prev,
-          product: existingData.product || "",
-          line: existingData.line || "",
-          date: existingData.date || "",
-          shift: existingData.shift || "",
-          workOrder: existingData.workOrder || "",
-          rollNo: existingData.rollNo || "",
-          rows: existingData.rows || initialRows,
-          checkedBy: existingData.checkedBy || prev.checkedBy,
-          role: existingData.role || prev.role,
-          checkedDate: existingData.checkedDate || prev.checkedDate,
-          checkedTime: existingData.checkedTime || prev.checkedTime,
-          startTime: existingData.startTime || null,
-        }));
+       setFormData(prev => ({
+  ...prev,
+  product: existingData.product || "",
+  line: existingData.line || "",
+  lineGroupId: existingData.lineGroupId || null,
+  lineGroupName: existingData.lineGroupName || existingData.line || "",
+  date: existingData.date || "",
+  shift: existingData.shift || "",
+  workOrder: existingData.workOrder || "",
+  rollNo: existingData.rollNo || "",
+  rows: existingData.rows || initialRows,
+  checkedBy: existingData.checkedBy || prev.checkedBy,
+  role: existingData.role || prev.role,
+  checkedDate: existingData.checkedDate || prev.checkedDate,
+  checkedTime: existingData.checkedTime || prev.checkedTime,
+  startTime: existingData.startTime || null,
+  // ✅ ADD THIS LINE:
+  initiatorSignature: existingData.initiatorSignature || null,
+}));
         const saved = {};
         if (existingData.rows) {
           Object.keys(existingData.rows).forEach(sn => {
@@ -284,7 +339,6 @@ const moveCursorToEnd = (input) => {
       setIsLoading(false);
     }
   };
-
   const getNextPendingStep = (rows = formData.rows) => {
     for (let i = 1; i <= inspectionRowsData.length; i++) {
       const sn = inspectionRowsData[i - 1].sn;
@@ -292,6 +346,32 @@ const moveCursorToEnd = (input) => {
     }
     return 1;
   };
+
+useEffect(() => {
+  const fetchLogo = async () => {
+    try {
+      const response = await fetch('h/api/logo');
+      if (response.ok) {
+        const blob = await response.blob();
+        const logoUrl = URL.createObjectURL(blob);
+        setDynamicLogo(logoUrl);
+      }
+      // If fetch fails, it will stay null → fallback handled below
+    } catch (err) {
+      console.warn('Failed to load dynamic logo:', err);
+    }
+  };
+
+  fetchLogo();
+
+  // Cleanup URL object on unmount
+  return () => {
+    if (dynamicLogo) {
+      URL.revokeObjectURL(dynamicLogo);
+    }
+  };
+}, []);
+
 
   // Keyboard navigation
   useEffect(() => {
@@ -310,11 +390,9 @@ const moveCursorToEnd = (input) => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [step]);
-
   const handleChange = (field, value) => {
     setFormData({ ...formData, [field]: value });
   };
-
   const handleRowChange = (sn, field, value) => {
     setFormData(prev => ({
       ...prev,
@@ -324,14 +402,12 @@ const moveCursorToEnd = (input) => {
       }
     }));
   };
-
   // 🔥 LIVE COUNTDOWN LOGIC for Row 6
   const row6Fillable = useMemo(() => {
     if (!formData.startTime) return false;
     const start = new Date(formData.startTime).getTime();
     return (currentTime - start) >= 3 * 60 * 1000;
   }, [formData.startTime, currentTime]);
-
   const row6Placeholder = useMemo(() => {
     if (!formData.startTime) return "Fillable after inspection start";
     const start = new Date(formData.startTime).getTime();
@@ -343,122 +419,121 @@ const moveCursorToEnd = (input) => {
     const seconds = totalSeconds % 60;
     return `Remaining time to fill this form: ${hours}h ${minutes}m ${seconds}s`;
   }, [formData.startTime, currentTime]);
-
   // Start new inspection (status: "OPEN")
   const handleStart = async () => {
-  const { product, line, date, shift, workOrder, rollNo } = formData;
-  if (!product || !line || !date || !shift || !workOrder || !rollNo) {
-    alert("Please fill all basic information fields");
-    return;
-  }
-  const storedUser = localStorage.getItem('user');
-  let userObj = null;
-  if (storedUser) userObj = JSON.parse(storedUser);
-  const fullRows = {};
-  inspectionRowsData.forEach(row => {
-    fullRows[row.sn] = {
-      parameter: row.parameter,
-      frequency: row.frequency,
-      method: row.method,
-      spec: row.spec,
-      actual: "",
-      remarks: ""
-    };
-  });
-  const now = new Date();
-  const payload = {
-    product: formData.product,
-    line: formData.line,
-    date: formData.date,
-    shift: formData.shift,
-    workOrder: formData.workOrder,
-    rollNo: formData.rollNo,
-    rows: fullRows,
-    checkedBy: userObj?.name || userObj?.username || "",
-    role: userObj?.role || "INITIATOR",
-    checkedDate: now.toISOString().split('T')[0],
-    checkedTime: now.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit' }),
-    startTime: now.toISOString(),
-    formName: "InProcess & Final Inspection Report For POE Encapsulant",
-    initiatorSignature: userObj?.id
-      ? `https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${userObj.id}/signature`
-      : null,
-    status: "OPEN"
-  };
-  try {
-    setIsLoading(true);
-    const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data", payload); // ✅ res is defined here
-    if (res.data.success) {
-      const id = res.data.data.id;
-
-      // ✅ NOW it's safe to use `res`
-      addGelContentReminder(id, now.toISOString());
-
-      setInspectionId(id);
-      setStep(1);
-      setDirection(1);
-      setFormData(prev => ({ ...prev, startTime: now.toISOString() }));
-      alert("✅ Inspection started! You can now fill the parameters.");
-    } else {
-      alert("Failed to start inspection: " + res.data.message);
+    const { product, line, date, shift, workOrder, rollNo } = formData;
+    if (!product || !line || !date || !shift || !workOrder || !rollNo) {
+      alert("Please fill all basic information fields");
+      return;
     }
-  } catch (err) {
-    console.error("Start error:", err);
-    alert("Failed to start. Check console.");
-  } finally {
-    setIsLoading(false);
-  }
-};
-
-  // Save individual row + verify
-  // Save individual row + verify
-const handleSaveRow = async () => {
-  if (!inspectionId) {
-    alert("No inspection ID found. Please start the inspection first.");
-    return;
-  }
-  const sn = inspectionRowsData[step - 1].sn; // ✅ Define sn HERE
-  const { actual, remarks } = formData.rows[sn];
-  if (!actual?.trim()) {
-    alert("Please enter actual value before saving");
-    return;
-  }
-  try {
-    setIsLoading(true);
-    const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data/${inspectionId}/rows`, {
-      rows: { [sn]: { actual: actual.trim(), remarks: remarks.trim() } }
+    if (!formData.lineGroupId) {
+      alert("Please select a configured production line before starting the inspection.");
+      return;
+    }
+    const storedUser = localStorage.getItem('user');
+    let userObj = null;
+    if (storedUser) userObj = JSON.parse(storedUser);
+    const fullRows = {};
+    inspectionRowsData.forEach(row => {
+      fullRows[row.sn] = {
+        parameter: row.parameter,
+        frequency: row.frequency,
+        method: row.method,
+        spec: row.spec,
+        actual: "",
+        remarks: ""
+      };
     });
-    if (response.data.success) {
-      setSavedRows(prev => ({ ...prev, [sn]: true }));
-      
-      // ✅ UPDATE GEL REMINDER HERE (after successful save)
-      if (sn === "6") {
-        updateGelContentReminder(inspectionId, { row6Filled: true, status: "OPEN" });
-      }
-      
-      alert("✅ Row saved successfully!");
-      await verifySave();
-      const nextStep = getNextPendingStep();
-      if (nextStep !== step) {
+    const now = new Date();
+    const payload = {
+      product: formData.product,
+      line: formData.line,
+      date: formData.date,
+      shift: formData.shift,
+      workOrder: formData.workOrder,
+      rollNo: formData.rollNo,
+      rows: fullRows,
+      checkedBy: userObj?.name || userObj?.username || "",
+      role: userObj?.role || "INITIATOR",
+      checkedDate: now.toISOString().split('T')[0],
+      checkedTime: now.toLocaleTimeString('en-GB', { hour12: false, hour: '2-digit', minute: '2-digit' }),
+      startTime: now.toISOString(),
+      formName: "InProcess & Final Inspection Report For POE Encapsulant",
+      lineGroupId: formData.lineGroupId,
+      lineGroupName: formData.lineGroupName,
+      initiatorSignature: userObj?.id
+        ? `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userObj.id}/signature`
+        : null,
+      status: "OPEN"
+    };
+    try {
+      setIsLoading(true);
+      const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data", payload); // ✅ res is defined here
+      if (res.data.success) {
+        const id = res.data.data.id;
+        // ✅ NOW it's safe to use `res`
+        addGelContentReminder(id, now.toISOString());
+        setInspectionId(id);
+        setStep(1);
         setDirection(1);
-        setStep(nextStep);
+        setFormData(prev => ({ ...prev, startTime: now.toISOString() }));
+        alert("✅ Inspection started! You can now fill the parameters.");
+      } else {
+        alert("Failed to start inspection: " + res.data.message);
       }
-    } else {
-      throw new Error(response.data.message || "Save failed");
+    } catch (err) {
+      console.error("Start error:", err);
+      alert("Failed to start. Check console.");
+    } finally {
+      setIsLoading(false);
     }
-  } catch (err) {
-    console.error("Save error:", err);
-    alert("Save failed: " + (err.response?.data?.message || err.message));
-  } finally {
-    setIsLoading(false);
-  }
-};
-
+  };
+  // Save individual row + verify
+  // Save individual row + verify
+  const handleSaveRow = async () => {
+    if (!inspectionId) {
+      alert("No inspection ID found. Please start the inspection first.");
+      return;
+    }
+    const sn = inspectionRowsData[step - 1].sn; // ✅ Define sn HERE
+    const { actual, remarks } = formData.rows[sn];
+    if (!actual?.trim()) {
+      alert("Please enter actual value before saving");
+      return;
+    }
+    try {
+      setIsLoading(true);
+      const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}/rows`, {
+        rows: { [sn]: { actual: actual.trim(), remarks: remarks.trim() } }
+      });
+      if (response.data.success) {
+        setSavedRows(prev => ({ ...prev, [sn]: true }));
+        // ✅ UPDATE GEL REMINDER HERE (after successful save)
+        if (sn === "6") {
+          updateGelContentReminder(inspectionId, { row6Filled: true, status: "OPEN" });
+        }
+        alert("✅ Row saved successfully!");
+        await verifySave();
+        const nextStep = getNextPendingStep();
+        if (nextStep !== step) {
+          setDirection(1);
+          setStep(nextStep);
+        }
+      } else {
+        throw new Error(response.data.message || "Save failed");
+      }
+    } catch (err) {
+      console.error("Save error:", err);
+      alert("Save failed: " + (err.response?.data?.message || err.message));
+    } finally {
+      setIsLoading(false);
+    }
+  };
   // ✅ Verify saved data matches server
   const verifySave = async () => {
     if (!inspectionId) return;
     try {
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data/${inspectionId}`);
+      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`);
       if (response.data.success) {
         const serverData = JSON.parse(response.data.data.jsonContent);
         setFormData(prev => ({
@@ -470,8 +545,7 @@ const handleSaveRow = async () => {
       console.error("Error verifying save:", error);
     }
   };
-
-   // Final submit with Row 6 enforcement
+  // Final submit with Row 6 enforcement
 const handleSubmit = () => {
   if (!inspectionId) return;
 
@@ -490,7 +564,7 @@ const handleSubmit = () => {
 const handleProceedAfterEmail = async () => {
   try {
     setIsLoading(true);
-    const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data/${inspectionId}/rows`, {
+    const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}/rows`, {
       status: "SUBMITTED"
     });
     if (response.data.success) {
@@ -508,6 +582,9 @@ const handleProceedAfterEmail = async () => {
     setIsLoading(false);
   }
 };
+
+
+
   const handlePreview = () => {
     if (!inspectionId && step === 0) {
       alert("Please start the inspection first.");
@@ -515,13 +592,11 @@ const handleProceedAfterEmail = async () => {
     }
     setShowPreviewDrawer(true);
   };
-
   const handleContinue = () => {
     const nextStep = getNextPendingStep();
     setStep(nextStep);
     setDirection(1);
   };
-
   const getStepStatus = (index) => {
     if (index === 0) {
       const { product, line, date, shift, workOrder, rollNo } = formData;
@@ -535,7 +610,6 @@ const handleProceedAfterEmail = async () => {
       return "complete";
     }
   };
-
   const getStepClasses = (index) => {
     const status = getStepStatus(index);
     if (step === index) return "bg-blue-600 text-white border-blue-600";
@@ -543,16 +617,13 @@ const handleProceedAfterEmail = async () => {
     if (status === "pending") return "bg-gray-200 text-black border-yellow-500";
     return "bg-white text-gray-800 border-gray-400";
   };
-
   const variants = {
     enter: (dir) => ({ x: dir > 0 ? 300 : -300, opacity: 0 }),
     center: { x: 0, opacity: 1, transition: { duration: 0.4 } },
     exit: (dir) => ({ x: dir > 0 ? -300 : 300, opacity: 0, transition: { duration: 0.4 } }),
   };
-
   const isRowSaved = step > 0 && savedRows[inspectionRowsData[step - 1].sn];
   const isRow6 = step === 6;
-
   if (isLoading) {
     return (
       <div className="max-w-6xl mx-auto p-6 relative mt-20 flex justify-center items-center h-64">
@@ -563,27 +634,29 @@ const handleProceedAfterEmail = async () => {
       </div>
     );
   }
-
   return (
- <div className="max-w-6xl mx-auto p-6 pt-12 relative">
- 
-        <h1 className="text-4xl text-center mb-10 capitalize text-gray-900">
-        InProcess & Final Inspection Report <br /> For POE Encapsulant
-      </h1>
-{/* Back Button */}
-{/* 🎯 BACK TO LIST BUTTON - POSITIONED EXACTLY BELOW QSUTRA LOGO */}
-  {onClose && (
-    <div className="absolute top-24 left-8 z-50">
-      <motion.button
-        whileHover={{ x: -4 }}
-        whileTap={{ scale: 0.98 }}
-        onClick={onClose}
-        className="flex items-center text-blue-600 hover:text-blue-800 font-medium text-lg"
-      >
-        <ArrowLeft size={16} className="mr-1" /> Back 
-      </motion.button>
-    </div>
-  )}
+    <div className="max-w-6xl mx-auto p-6 relative">
+
+
+      {/* Persistent Header with Back Button */}
+      <div className="flex justify-between items-center mb-4 border-b pb-2">
+        <div>
+          <button
+            className="px-4 py-2 text-blue-600 font-semibold flex items-center gap-2 bg-transparent border-none outline-none cursor-pointer" onClick={() => {
+              if (onClose) onClose();
+              else navigate('/dashboard');
+            }}
+          >
+            ← Back to Dashboard
+          </button>
+        </div>
+        <div className="text-center">
+          <h1 className="text-4xl capitalize text-gray-900">
+            InProcess & Final Inspection Report <br /> For POE Encapsulant
+          </h1>
+        </div>
+        <div className="w-24"></div> {/* Spacer to center the title */}
+      </div>
       {/* Step Toggle Buttons */}
       <div className="flex gap-1 overflow-x-auto justify-center mb-6">
         <button
@@ -605,7 +678,6 @@ const handleProceedAfterEmail = async () => {
           </button>
         ))}
       </div>
-
       <AnimatePresence mode="wait" custom={direction}>
         <motion.div
           key={step}
@@ -622,17 +694,20 @@ const handleProceedAfterEmail = async () => {
                             text-center py-5 flex justify-center items-center gap-4 
                             border-b border-gray-300 rounded-t-2xl relative">
               <img
-                src={Logo}
-                alt="Logo"
-                className="absolute left-4 top-1/2 transform -translate-y-1/2 h-10 w-auto"
-              />
+  src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+  alt="Company Logo"
+  onError={(e) => {
+    e.target.onerror = null; // prevent infinite loop if fallback fails
+    e.target.src = Logo;     // fallback to local logo
+  }}
+  className="absolute left-4 top-1/2 transform -translate-y-1/2 h-16 w-auto"
+/>
               <ClipboardList size={28} className="text-white" />
               <h2 className="text-2xl md:text-3xl font-semibold capitalize text-white">
                 {step === 0 ? "Basic Info" : inspectionRowsData[step - 1].parameter}
               </h2>
             </div>
           </div>
-
           <div className="p-8 text-lg space-y-6">
             {step === 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -641,8 +716,8 @@ const handleProceedAfterEmail = async () => {
                   <label className="block text-gray-700 font-medium mb-1">Product</label>
                   <div className="flex items-center gap-3">
                     <Tag size={22} className="text-gray-600 flex-shrink-0" />
-                   <input
-  type="text"
+                    <input
+                      type="text"
   value={formData.product}
   onChange={(e) => handleChange("product", e.target.value)}
   className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none"
@@ -660,17 +735,29 @@ const handleProceedAfterEmail = async () => {
                   <div className="relative w-full">
                     <select
                       value={formData.line}
-                      onChange={(e) => handleChange("line", e.target.value)}
-                      className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none appearance-none bg-white pr-10"
+                      onChange={(e) => handleLineSelect(e.target.value)}
+                      disabled={lineGroupsLoading || lineOptions.length === 0}
+                      className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none appearance-none bg-white pr-10 disabled:bg-gray-100 disabled:text-gray-500"
                     >
-                      <option value="">Select Line</option>
-                      <option value="BE-1">BE-1</option>
-                      <option value="BE-2">BE-2</option>
-                      <option value="BE-3">BE-3</option>
-                      <option value="BE-4">BE-4</option>
-                      <option value="BE-5">BE-5</option>
-                      <option value="BE-6">BE-6</option>
-                      <option value="BE-7">BE-7</option>
+                      <option value="">
+                        {lineGroupsLoading
+                          ? "Loading lines..."
+                          : lineOptions.length === 0
+                          ? "No line groups configured"
+                          : "Select Line"}
+                      </option>
+                      {lineOptions.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.label}
+                        </option>
+                      ))}
+                      {!lineGroupsLoading &&
+                        formData.line &&
+                        !lineOptions.some((opt) => opt.code === formData.line) && (
+                          <option value={formData.line}>
+                            {formData.line} (legacy)
+                          </option>
+                        )}
                     </select>
                     <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
                       <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -678,6 +765,9 @@ const handleProceedAfterEmail = async () => {
                       </svg>
                     </div>
                   </div>
+                  {lineGroupsError && (
+                    <p className="text-xs text-red-600 mt-1">{lineGroupsError}</p>
+                  )}
                 </div>
                 {/* Date */}
                 <div>
@@ -689,7 +779,6 @@ const handleProceedAfterEmail = async () => {
                       value={formData.date || new Date().toISOString().split("T")[0]}
                       onChange={(e) => handleChange("date", e.target.value)}
                       className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none"
-                    
                     />
                   </div>
                 </div>
@@ -710,8 +799,8 @@ const handleProceedAfterEmail = async () => {
                     </select>
                   </div>
                 </div>
-               {/* Work Order */}
-<div>
+                {/* Work Order */}
+                <div>
   <label className="block text-gray-700 font-medium mb-1">Work Order No</label>
   <div className="flex items-center gap-3">
     <FileText size={22} className="text-gray-600 flex-shrink-0" />
@@ -725,22 +814,19 @@ const handleProceedAfterEmail = async () => {
     />
   </div>
 </div>
-
-{/* Roll No */}
-<div>
-  <label className="block text-gray-700 font-medium mb-1">Roll No</label>
-  <div className="flex items-center gap-3">
-    <FileText size={22} className="text-gray-600 flex-shrink-0" />
-    <input
-      ref={rollNoInputRef}
-      type="text"
-      value={formData.rollNo || "#"}
-      onChange={(e) => handleChange("rollNo", e.target.value)}
-      onFocus={(e) => moveCursorToEnd(e.target)}
-      className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none"
-    />
-  </div>
-</div>
+                {/* Roll No */}
+                <div>
+                  <label className="block text-gray-700 font-medium mb-1">Roll No</label>
+                  <div className="flex items-center gap-3">
+                    <FileText size={22} className="text-gray-600 flex-shrink-0" />
+                    <input
+                      type="text"
+                      value={formData.rollNo || "#"}
+                      onChange={(e) => handleChange("rollNo", e.target.value)}
+                      className="border border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-6">
@@ -812,7 +898,6 @@ const handleProceedAfterEmail = async () => {
                     </tbody>
                   </table>
                 </div>
-
                 {/* STATIC REFERENCE DATA */}
                 <div className="p-0.1 border-gray-300 rounded-lg overflow-hidden">
                   <table className="w-full text-lg border-collapse">
@@ -853,10 +938,8 @@ const handleProceedAfterEmail = async () => {
                     </tbody>
                   </table>
                 </div>
-
                 {/* USER INPUTS */}
-                <div>
-                  <label className="block text-gray-700 font-medium mb-1">Actuals & Roll #</label>
+                <label className="block text-gray-700 font-medium mb-1">Actuals & Roll #</label>
                   <div className="flex items-center gap-3">
                     <ClipboardCheck size={22} className="text-gray-600 flex-shrink-0" />
                     <input
@@ -868,7 +951,7 @@ const handleProceedAfterEmail = async () => {
   className={`border ${isRowSaved || (isRow6 && !row6Fillable) ? 'bg-gray-100 cursor-not-allowed' : 'bg-white'} border-gray-300 p-3 rounded-lg w-full text-base focus:ring-2 focus:ring-yellow-400 focus:outline-none`}
   autoFocus
 />
-                  </div>
+                 
                 </div>
                 <div>
                   <label className="block text-gray-700 font-medium mb-1">Remarks</label>
@@ -886,7 +969,6 @@ const handleProceedAfterEmail = async () => {
                 </div>
               </div>
             )}
-
             {/* Navigation Buttons */}
             <div className="flex justify-between mt-8 items-center relative">
               {step > 0 && (
@@ -900,6 +982,9 @@ const handleProceedAfterEmail = async () => {
               )}
               {step === 0 && (
                 <div className="flex-1 flex justify-center gap-4">
+                  {/* ✅ BACK BUTTON ADDED HERE */}
+
+
                   {editInspectionId ? (
                     <button
                       className="px-6 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition shadow-md disabled:bg-gray-400"
@@ -960,7 +1045,6 @@ const handleProceedAfterEmail = async () => {
           </div>
         </motion.div>
       </AnimatePresence>
-
       {/* PREVIEW DRAWER */}
       <AnimatePresence>
         {showPreviewDrawer && (
@@ -985,8 +1069,8 @@ const handleProceedAfterEmail = async () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     className={`flex items-center gap-2 px-4 py-1 rounded ${viewType === "normal"
-                        ? "bg-blue-500 text-white shadow-md"
-                        : "bg-gray-200 text-gray-700"
+                      ? "bg-blue-500 text-white shadow-md"
+                      : "bg-gray-200 text-gray-700"
                       }`}
                     onClick={() => setViewType("normal")}
                   >
@@ -996,8 +1080,8 @@ const handleProceedAfterEmail = async () => {
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     className={`flex items-center gap-2 px-4 py-1 rounded ${viewType === "report"
-                        ? "bg-blue-500 text-white shadow-md"
-                        : "bg-gray-200 text-gray-700"
+                      ? "bg-blue-500 text-white shadow-md"
+                      : "bg-gray-200 text-gray-700"
                       }`}
                     onClick={() => setViewType("report")}
                   >
@@ -1010,236 +1094,341 @@ const handleProceedAfterEmail = async () => {
                     Close
                   </button>
                 </div>
-
                 {/* NORMAL VIEW */}
-                {viewType === "normal" && (
-                  <div className="max-w-6xl mx-auto p-6 bg-gradient-to-b from-blue-300 via-blue-600 to-blue-600 rounded-xl shadow-xl">
-                    <div className="bg-orange-100 rounded-2xl shadow-2xl overflow-hidden p-4 space-y-4">
-                      <div className="flex justify-center mb-4">
-                        <img src={Logo} alt="RenewSys Logo" className="h-20 object-contain" />
-                      </div>
-                      <div className="w-full bg-blue-900 text-white p-2 flex justify-between items-center shadow-lg">
-                        <h2 className="text-2xl tracking-wide text-center w-full">In-Process First Inspection Report For POE Encapsulant</h2>
-                        <p className="text-lg">{formData.date || "—"}</p>
-                      </div>
-                      <div className="grid grid-cols-4 gap-x-2 gap-y-1 border-b border-gray-300 pb-1 mb-3 text-sm">
-                        <p><strong>Product:</strong> {formData.product || "—"}</p>
-                        <p><strong>Line:</strong> {formData.line || "-"}</p>
-                        <p><strong>Date:</strong> {formData.checkedDate || new Date().toLocaleDateString()}</p>
-                        <p><strong>Shift:</strong> {formData.shift || "-"}</p>
-                        <p className="col-span-4"><strong>Work Order #:</strong> {formData.workOrder || "-"}</p>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs border border-black border-collapse table-fixed">
-                          <thead className="bg-gray-300">
-                            <tr>
-                              <th className="border border-black px-1 py-1 w-6">SN</th>
-                              <th className="border border-black px-1 py-1 w-32">Test Parameter</th>
-                              <th className="border border-black px-1 py-1 w-28">Frequency / Sampling plan</th>
-                              <th className="border border-black px-1 py-1 w-16">Test Method</th>
-                              <th className="border border-black px-1 py-1 w-24">Specification</th>
-                              <th className="border border-black px-1 py-1" colSpan={5}>Actuals & Roll #</th>
-                              <th className="border border-black px-1 py-1 w-16">Remarks</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {inspectionRowsData.map((row) => {
-                              const getFieldValue = (field) => {
-                                const value = formData?.rows?.[row.sn]?.[field];
-                                return value === null || value === undefined || value === "" ? "—" : value;
-                              };
-                              const actualValue = getFieldValue("actual");
-                              const remarksValue = getFieldValue("remarks");
-                              const shouldRenderFrequency = [1, 7, 14].includes(parseInt(row.sn));
-                              return (
-                                <tr key={row.sn} className="break-words bg-white even:bg-gray-100">
-                                  <td className="border border-black px-1 py-1 text-center w-6 align-top">
-                                    {row.sn}
-                                    {row.sn === "6" ? "**" : row.sn === "12" ? "***" : ""}
-                                  </td>
-                                  <td className="border border-black px-1 py-1 w-32 align-top">{row.parameter}</td>
-                                  {shouldRenderFrequency && (
-                                    <td
-                                      className="border border-black px-1 py-1 w-28 align-top"
-                                      rowSpan={row.sn === "1" ? 4 : row.sn === "7" ? 5 : row.sn === "14" ? 4 : 1}
-                                    >
-                                      {row.frequency || "—"}
-                                    </td>
-                                  )}
-                                  {!shouldRenderFrequency && <td className="border border-black px-1 py-1 w-28 align-top">{row.frequency || "—"}</td>}
-                                  <td className="border border-black px-1 py-1 w-16 align-top">{row.method || "—"}</td>
-                                  <td className="border border-black px-1 py-1 w-24 align-top whitespace-pre-line">{row.spec || "—"}</td>
-                                  <td className="border border-black px-1 py-1 w-10 text-center align-top">{actualValue}</td>
-                                  <td className="border border-black px-0.5 py-1 w-4 text-center align-top">—</td>
-                                  <td className="border border-black px-0.5 py-1 w-4 text-center align-top">—</td>
-                                  <td className="border border-black px-0.5 py-1 w-4 text-center align-top">—</td>
-                                  <td className="border border-black px-0.5 py-1 w-4 text-center align-top">—</td>
-                                  <td className="border border-black px-1 py-1 w-16 align-top">{remarksValue}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                      <div className="text-[9px] mt-1 border-t border-gray-800 pt-1">
-                        <p className="italic">Note: * indicates Major, ** indicates Critical & *** indicates test only for Renewsys, HYD customer</p>
-                      </div>
-                      <div>
-                        <table className="w-full border border-gray-800 text-xs">
-                          <tbody>
-                            <tr>
-                              <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
-                                <p><strong>Checked by:</strong> {formData.checkedBy || "—"}</p>
-                                <p><strong>Date:</strong> {formData.checkedDate || new Date().toLocaleDateString()}</p>
-                                <p><strong>Time:</strong> {formData.checkedTime || "—"}</p>
-                              </td>
-                              <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
-                                <p><strong>Approved by:</strong> {"—"}</p>
-                                <div className="mt-1 flex justify-center">
-                                 <img 
-  src={
-    formData.initiatorSignature || 
-    (userObj?.id 
-      ? `https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${userObj.id}/signature` 
-      : signatureImg
-    )
-  } 
-  alt="Signature" 
-  className="h-10 object-contain"
-  onError={(e) => {
-    e.target.src = signatureImg; // fallback to static if dynamic fails
-  }}
-/>
-                                </div>
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {/* NORMAL VIEW — Enhanced to match Report View layout */}
+{viewType === "normal" && (
+  <div className="max-w-6xl mx-auto p-6 bg-gradient-to-b from-blue-300 via-blue-600 to-blue-600 rounded-xl shadow-xl">
+    <div className="bg-orange-100 rounded-2xl shadow-2xl overflow-hidden p-4 space-y-4">
+      {/* Logo */}
+      <div className="flex justify-center mb-4">
+        <img
+          src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+          alt="Company Logo"
+          onError={(e) => (e.target.src = '')}
+          className="h-20 object-contain"
+        />
+      </div>
+      {/* Header */}
+      <div className="w-full bg-blue-900 text-white p-2 flex justify-between items-center shadow-lg">
+        <h2 className="text-2xl tracking-wide text-center w-full">
+          In-Process First Inspection Report For POE Encapsulant
+        </h2>
+        <p className="text-lg">
+          {formData.date
+            ? (() => {
+                const [year, month, day] = formData.date.split("-");
+                return `${day}/${month}/${year}`;
+              })()
+            : "—"}
+        </p>
+      </div>
+      {/* Basic Info */}
+      <div className="grid grid-cols-5 gap-x-2 gap-y-1 border-b border-gray-300 pb-1 mb-3 text-sm">
+        <p><strong>Product:</strong> {formData.product || "—"}</p>
+        <p><strong>Line:</strong> {formData.line || "-"}</p>
+        <p><strong>Date:</strong> {formData.checkedDate ? new Date(formData.checkedDate).toLocaleDateString('en-GB') : "—"}</p>
+        <p><strong>Shift:</strong> {formData.shift || "-"}</p>
+        <p><strong>Work Order #:</strong> {formData.workOrder || "-"}</p>
+      </div>
+      {/* Inspection Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-[10px] border border-black border-collapse table-fixed break-words">
+          <thead>
+            <tr>
+              <th className="border border-black px-1 py-1 w-6">&nbsp;</th>
+              <th className="border border-black px-1 py-1 w-36">&nbsp;</th>
+              <th className="border border-black px-1 py-1 w-32">&nbsp;</th>
+              <th className="border border-black px-1 py-1 w-14">&nbsp;</th>
+              <th className="border border-black px-1 py-1 w-36">&nbsp;</th>
+              <th colSpan="5" className="border border-black px-1 py-1 w-60 text-center text-lg pb-2">Actuals & Roll #</th>
+              <th className="border border-black px-1 py-1 w-24 text-lg pb-2">Remarks</th>
+            </tr>
+            <tr>
+              <th className="border border-black px-1 py-1 text-lg w-6 pb-3">SN</th>
+              <th className="border border-black px-1 py-1 text-lg w-36 pb-3">Test Parameter</th>
+              <th className="border border-black px-1 py-1 w-32 text-lg pb-3">Frequency / Sampling plan</th>
+              <th className="border border-black px-1 py-1 w-14 text-lg pb-3">Test Method</th>
+              <th className="border border-black px-1 py-1 w-36 text-lg pb-3">Specification</th>
+              <th className="border border-black px-1 py-1 w-12 text-center">{formData.rollNo || "—"}</th>
+              <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+              <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+              <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+              <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+              <th className="border border-black px-1 py-1 w-24"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {inspectionRowsData.map((row) => {
+              const snInt = parseInt(row.sn);
+              const isRow1 = snInt === 1;
+              const isRow2to4 = snInt >= 2 && snInt <= 4;
+              const isRow7 = snInt === 7;
+              const isRow8to11 = snInt >= 8 && snInt <= 11;
+              const isRow14 = snInt === 14;
+              const isRow15to17 = snInt >= 15 && snInt <= 17;
 
+              return (
+                <tr key={row.sn} className="break-words bg-white even:bg-gray-100">
+                  <td className="border border-black px-1 py-1 text-center w-6 text-sm">
+                    {row.sn}
+                    {snInt === 6 ? "**" : snInt === 12 ? "***" : ""}
+                  </td>
+                  <td className="border border-black px-1 py-1 w-36 text-sm">{row.parameter}</td>
+                  {isRow1 && (
+                    <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={4}>
+                      {row.frequency}
+                    </td>
+                  )}
+                  {isRow7 && (
+                    <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={5}>
+                      {row.frequency}
+                    </td>
+                  )}
+                  {isRow14 && (
+                    <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={4}>
+                      {row.frequency}
+                    </td>
+                  )}
+                  {!isRow1 && !isRow2to4 && !isRow7 && !isRow8to11 && !isRow14 && !isRow15to17 && (
+                    <td className="border border-black px-1 py-1 w-32 text-sm">
+                      {row.frequency || "—"}
+                    </td>
+                  )}
+                  <td className="border border-black px-1 py-1 w-14 text-center align-middle text-sm">
+                    {row.method || "—"}
+                  </td>
+                  <td className="border border-black px-1 py-1 w-36 text-sm whitespace-pre-line">{row.spec || "—"}</td>
+                  <td className="border border-black px-1 py-1 w-12 text-center text-sm">
+                    {getFieldValue(row.sn, "actual1")}
+                  </td>
+                  <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                  <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                  <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                  <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                  <td className="border border-black px-1 py-1 w-24 text-sm">
+                    {getFieldValue(row.sn, "remarks")}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {/* Footer Note */}
+      <div className="text-[9px] mt-1 border-t border-gray-800 pt-1">
+        <p className="italic">
+          Note: * indicates Major, ** indicates Critical & *** indicates test only for Renewsys, HYD customer
+        </p>
+      </div>
+      {/* Signatures */}
+      <div>
+        <table className="w-full border border-gray-800 text-xs">
+          <tbody>
+            <tr>
+              <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
+                <p><strong>Checked by:</strong> {formData.checkedBy || "—"}</p>
+                <p><strong>Date:</strong> {formData.checkedDate ? new Date(formData.checkedDate).toLocaleDateString('en-GB') : "—"}</p>
+                <p><strong>Time:</strong> {formData.checkedTime || "—"}</p>
+              </td>
+              <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
+                <div className="mt-1 flex justify-center">
+  {formData.initiatorSignature ? (
+  <img
+    src={formData.initiatorSignature}
+    alt="Initiator Signature"
+    className="h-10 object-contain border rounded"
+    onError={(e) => {
+      e.target.style.display = 'none';
+      // Optional: show fallback in parent container
+    }}
+  />
+) : (
+  <div className="h-10 flex items-center justify-center border rounded text-gray-400 text-xs w-24">
+    No signature
+  </div>
+)}
+</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+)}
                 {/* REPORT VIEW */}
-                {viewType === "report" && (
-                  <div className="border-4 border-gray-800 rounded-lg p-3 space-y-5">
-                    <div className="border border-gray-800">
-                      <div className="grid grid-cols-[1fr_2.5fr_1.2fr] divide-x divide-gray-800">
-                        <div className="flex items-center justify-center p-3">
-                          <img src={Logo} alt="RenewSys Logo" className="h-25 w-auto object-contain" />
-                        </div>
-                        <div className="flex items-center justify-center px-3 py-2 text-center">
-                          <p className="text-lg font-semibold text-gray-800 leading-tight">
-                            In Process and Final Inspection Report For POE Encapsulant
-                          </p>
-                        </div>
-                        <div className="p-1">
-                          <table className="w-full text-xs border-l border-gray-800">
-                            <tbody>
-                              {[
-                                ["Format No.", "QAD/F/131E"],
-                                ["Revision No.", "10"],
-                                ["Date", formData.date || "25/02/2025"],
-                                ["Page", "1 of 1"]
-                              ].map(([label, value], i) => (
-                                <tr key={i} className="h-6">
-                                  <td className="border border-gray-800 px-2 py-0.5 font-bold bg-gray-100 whitespace-nowrap">{label}</td>
-                                  <td className="border border-gray-800 px-2 py-0.5 whitespace-nowrap">{value}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-4 gap-x-2 gap-y-1 border-b pb-1 mb-3 text-xs">
-                      <p><strong>Product:</strong> {formData.product || "POE Encapsulant"}</p>
-                      <p><strong>Line:</strong> {formData.line || "-"}</p>
-                      <p><strong>Date:</strong> {formData.checkedDate || new Date().toLocaleDateString()}</p>
-                      <p><strong>Shift:</strong> {formData.shift || "-"}</p>
-                      <p className="col-span-4"><strong>Work Order #:</strong> {formData.workOrder || "-"}</p>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-[10px] border border-black border-collapse table-fixed">
-                        <thead className="bg-gray-100">
-                          <tr>
-                            <th className="border border-black px-1 py-1 w-6">SN</th>
-                            <th className="border border-black px-1 py-1 w-32">Test Parameter</th>
-                            <th className="border border-black px-1 py-1 w-28">Frequency / Sampling plan</th>
-                            <th className="border border-black px-1 py-1 w-16">Test Method</th>
-                            <th className="border border-black px-1 py-1 w-24">Specification</th>
-                            <th className="border border-black px-1 py-1" colSpan={5}>Actuals & Roll #</th>
-                            <th className="border border-black px-1 py-1 w-16">Remarks</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {staticRows.map((row) => {
-                            const getFieldValue = (sn, field) => {
-                              const value = formData?.rows?.[String(sn)]?.[field];
-                              return value === null || value === undefined || value === "" ? "—" : value;
-                            };
-                            const actualValue = getFieldValue(row.sn, "actual");
-                            const remarksValue = getFieldValue(row.sn, "remarks");
-                            const shouldRenderFrequency = [1, 7, 14].includes(row.sn);
-                            return (
-                              <tr key={row.sn} className="break-words">
-                                <td className="border border-black px-1 py-1 text-center w-6 align-top">
-                                  {row.sn}
-                                  {row.sn === 6 ? "**" : row.sn === 12 ? "***" : ""}
-                                </td>
-                                <td className="border border-black px-1 py-1 w-32 align-top">{row.parameter}</td>
-                                {shouldRenderFrequency && (
-                                  <td className="border border-black px-1 py-1 align-top w-28" rowSpan={row.sn === 1 ? 4 : row.sn === 7 ? 5 : row.sn === 14 ? 4 : 1}>
-                                    {row.frequency}
-                                  </td>
-                                )}
-                                {!shouldRenderFrequency && ![2, 3, 4, 8, 9, 10, 11, 15, 16, 17].includes(row.sn) && (
-                                  <td className="border border-black px-1 py-1 w-28 align-top">{row.frequency || "—"}</td>
-                                )}
-                                <td className="border border-black px-1 py-1 w-16 align-top">{row.method || "—"}</td>
-                                <td className="border border-black px-1 py-1 w-24 align-top whitespace-pre-line">{row.spec || "—"}</td>
-                                <td className="border border-black px-1 py-1 w-10 text-center align-top">{actualValue}</td>
-                                <td className="border border-black px-0.5 py-1 w-4 text-center align-top text-[10px]">—</td>
-                                <td className="border border-black px-0.5 py-1 w-4 text-center align-top text-[10px]">—</td>
-                                <td className="border border-black px-0.5 py-1 w-4 text-center align-top text-[10px]">—</td>
-                                <td className="border border-black px-0.5 py-1 w-4 text-center align-top text-[10px]">—</td>
-                                <td className="border border-black px-1 py-1 w-14 align-top">{remarksValue}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                    <div className="text-[9px] mt-1 border-t border-gray-800 pt-1">
-                      <p className="italic">Note: * indicates Major, ** indicates Critical & *** indicates test only for Renewsys, HYD customer</p>
-                    </div>
-                    <div>
-                      <table className="w-full border border-gray-800 text-xs">
-                        <tbody>
-                          <tr>
-                            <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
-                              <p><strong>Checked by:</strong> {formData.checkedBy || "—"}</p>
-                              <p><strong>Date:</strong> {formData.checkedDate || new Date().toLocaleDateString()}</p>
-                              <p><strong>Time:</strong> {formData.checkedTime || "—"}</p>
-                            </td>
-                            <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
-                              <p><strong>Approved by:</strong> {"—"}</p>
-                              <div className="mt-1 flex justify-center">
-                                <img src={signatureImg} alt="Signature" className="h-10 object-contain" />
-                              </div>
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
+                {/* REPORT VIEW — MATCHING MaterialInspectionForm.jsx LAYOUT & STYLING */}
+{viewType === "report" && (
+  <div className="border-4 border-gray-800 rounded-lg p-3 space-y-5 bg-white">
+    {/* Report Header */}
+    <div className="border border-gray-800">
+      <div className="grid grid-cols-[1fr_2.5fr_1.2fr] divide-x divide-gray-800">
+        <div className="flex items-center justify-center p-3">
+          <img
+            src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+            alt="Company Logo"
+            className="h-20 object-contain"
+            onError={(e) => (e.target.src = '')}
+          />
+        </div>
+        <div className="flex items-center justify-center px-3 py-2 text-center">
+          <p className="text-lg font-semibold text-gray-800 leading-tight">
+            In Process and Final Inspection Report <br /> For POE Encapsulant
+          </p>
+        </div>
+        <div className="p-1">
+          <table className="w-full text-xs border-l border-gray-800">
+            <tbody>
+              {[
+                ["Format No.", "QAD/F/131E"],
+                ["Revision No.", "10"],
+                ["Date", formData?.date ? formData.date.split('-').reverse().join('/') : "—"],
+                ["Page", "1 of 1"]
+              ].map(([label, value], i) => (
+                <tr key={i} className="h-6">
+                  <td className="border border-gray-800 px-2 py-0.5 font-bold bg-gray-100 whitespace-nowrap">{label}</td>
+                  <td className="border border-gray-800 px-2 py-0.5 whitespace-nowrap">{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div className="grid grid-cols-5 gap-x-1 gap-y-1 border-b pb-1 mb-3 text-sm">
+      <p><strong>Product:</strong> {formData.product || "—"}</p>
+      <p><strong>Line:</strong> {formData.line || "-"}</p>
+      <p><strong>Date:</strong> {formData.checkedDate ? new Date(formData.checkedDate).toLocaleDateString('en-GB') : "—"}</p>
+      <p><strong>Shift:</strong> {formData.shift || "-"}</p>
+      <p><strong>Work Order #:</strong> {formData.workOrder || "-"}</p>
+    </div>
+    {/* Inspection Table */}
+    <div className="overflow-x-auto">
+      <table className="w-full text-[10px] border border-black border-collapse table-fixed break-words">
+        <thead>
+          <tr>
+            <th className="border border-black px-1 py-1 w-6">&nbsp;</th>
+            <th className="border border-black px-1 py-1 w-36">&nbsp;</th>
+            <th className="border border-black px-1 py-1 w-32">&nbsp;</th>
+            <th className="border border-black px-1 py-1 w-14">&nbsp;</th>
+            <th className="border border-black px-1 py-1 w-36">&nbsp;</th>
+            <th colSpan="5" className="border border-black px-1 py-1 w-60 text-center text-lg pb-2">Actuals & Roll #</th>
+            <th className="border border-black px-1 py-1 w-24 text-lg pb-2">Remarks</th>
+          </tr>
+          <tr>
+            <th className="border border-black px-1 py-1 text-lg w-6 pb-3">SN</th>
+            <th className="border border-black px-1 py-1 text-lg w-36 pb-3">Test Parameter</th>
+            <th className="border border-black px-1 py-1 w-32 text-lg pb-3">Frequency / Sampling plan</th>
+            <th className="border border-black px-1 py-1 w-14 text-lg pb-3">Test Method</th>
+            <th className="border border-black px-1 py-1 w-36 text-lg pb-3">Specification</th>
+            <th className="border border-black px-1 py-1 w-12 text-center">{formData.rollNo || "—"}</th>
+            <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+            <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+            <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+            <th className="border border-black px-1 py-1 w-12 text-center">—</th>
+            <th className="border border-black px-1 py-1 w-24"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {staticRows.map((row) => {
+            const sn = row.sn;
+            const snInt = parseInt(sn);
+            const isRow1 = snInt === 1;
+            const isRow2to4 = snInt >= 2 && snInt <= 4;
+            const isRow7 = snInt === 7;
+            const isRow8to11 = snInt >= 8 && snInt <= 11;
+            const isRow14 = snInt === 14;
+            const isRow15to17 = snInt >= 15 && snInt <= 17;
+
+            return (
+              <tr key={sn} className="break-words">
+                <td className="border border-black px-1 py-1 text-center w-6 text-sm">
+                  {sn}
+                  {snInt === 6 ? "**" : snInt === 12 ? "***" : ""}
+                </td>
+                <td className="border border-black px-1 py-1 w-36 text-sm">{row.parameter}</td>
+                {isRow1 && (
+                  <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={4}>
+                    {row.frequency}
+                  </td>
                 )}
+                {isRow7 && (
+                  <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={5}>
+                    {row.frequency}
+                  </td>
+                )}
+                {isRow14 && (
+                  <td className="border border-black px-1 py-1 align-top w-32 text-sm" rowSpan={4}>
+                    {row.frequency}
+                  </td>
+                )}
+                {!isRow1 && !isRow2to4 && !isRow7 && !isRow8to11 && !isRow14 && !isRow15to17 && (
+                  <td className="border border-black px-1 py-1 w-32 text-sm">
+                    {row.frequency || "—"}
+                  </td>
+                )}
+                <td className="border border-black px-1 py-1 w-14 text-center align-middle text-sm">
+                  {row.method || "—"}
+                </td>
+                <td className="border border-black px-1 py-1 w-36 text-sm whitespace-pre-line">{row.spec || "—"}</td>
+                <td className="border border-black px-1 py-1 w-12 text-center text-sm">
+                  {getFieldValue(sn, "actual1")}
+                </td>
+                <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                <td className="border border-black px-1 py-1 w-12 text-center text-sm">—</td>
+                <td className="border border-black px-1 py-1 w-24 text-sm">
+                  {getFieldValue(sn, "remarks")}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+    <div className="text-[9px] mt-1 border-t border-gray-800 pt-1">
+      <p className="italic">
+        Note: * indicates Major, ** indicates Critical & *** indicates test only for Renewsys, HYD customer
+      </p>
+    </div>
+    <div>
+      <table className="w-full border border-gray-800 text-xs">
+        <tbody>
+          <tr>
+            <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
+              <p><strong>Checked by:</strong> {formData.checkedBy || "—"}</p>
+              <p><strong>Date:</strong> {formData.checkedDate ? new Date(formData.checkedDate).toLocaleDateString('en-GB') : "—"}</p>
+              <p><strong>Time:</strong> {formData.checkedTime || "—"}</p>
+            </td>
+            <td className="w-1/2 border border-gray-800 px-2 py-1 align-top">
+              <div className="mt-1 flex justify-center">
+  {formData.initiatorSignature ? (
+    <img
+      src={formData.initiatorSignature}
+      alt="Initiator Signature"
+      className="h-10 object-contain border rounded"
+      onError={(e) => (e.target.style.display = 'none')}
+    />
+  ) : (
+    <div className="h-10 flex items-center justify-center border rounded text-gray-400 text-xs w-24">
+      No signature
+    </div>
+  )}
+</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+)}
               </div>
             </motion.div>
           </>
         )}
       </AnimatePresence>
-       {showEmailModal && (
+   {showEmailModal && (
  <EmailNotificationModal
   isOpen={true}
   onClose={() => setShowEmailModal(false)}
@@ -1247,7 +1436,7 @@ const handleProceedAfterEmail = async () => {
   onProceed={async () => { // ← renamed to "onProceed"
     try {
       setIsLoading(true);
-      const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data/${inspectionId}/rows`, {
+      const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}/rows`, {
         status: "SUBMITTED"
       });
       if (response.data.success) {
@@ -1265,5 +1454,7 @@ const handleProceedAfterEmail = async () => {
 />
 )}
     </div>
+
+    
   );
 }

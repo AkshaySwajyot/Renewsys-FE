@@ -6,7 +6,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D4RootCause({ eventId = null, updateParent }) {
-  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data";
+  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data";
 
   const [formData, setFormData] = useState({
     rootCauseSummary: "",

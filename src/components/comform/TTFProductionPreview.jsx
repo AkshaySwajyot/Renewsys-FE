@@ -48,7 +48,7 @@ const TTFProductionPreview = ({ shift = "DAY", onClose }) => {
     const fetchData = async () => {
       try {
         const res = await axios.get(
-          "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/ttf/json-data/filter",
+          "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/ttf/json-data/filter",
           {
             params: {
               date: selectedDate, // ✅ use selectedDate
@@ -106,7 +106,7 @@ const TTFProductionPreview = ({ shift = "DAY", onClose }) => {
     const fetchWeights = async () => {
       try {
         const res = await axios.get(
-          "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/ttf/json-data/weight-summary",
+          "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/ttf/json-data/weight-summary",
           {
             params: { date: selectedDate }, // ✅ use selectedDate
           }

@@ -29,7 +29,7 @@ class SimpleWebSocketService {
     this.handlers = new Map();
   }
 
-  connect(url = 'ws://qsutrarmsclm.hub.swajyot.co.in:8443/ws') {
+  connect(url = 'ws://localhost:8080/ws') {
     return new Promise((resolve, reject) => {
       try {
         // In production, replace with: new WebSocket(url)

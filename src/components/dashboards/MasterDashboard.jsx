@@ -10,10 +10,11 @@ import FormsAnalytics from './admin/FormsAnalytics';
 import AboutUs from './admin/AboutUs';
 import LogoManagement from './admin/LogoManagement';
 import ListManagement from './admin/ListManagement';
+import LineManagement from '../forum/LineManagement';
 import { FaBars } from 'react-icons/fa';
 import { Avatar, Typography, Button } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
-import qlogo from '../../assets/Qsutra_RMS_White_Logo_Small.png'; // Qsutra logo
+import qlogo from '../../assets/QsutraMXLOGOMainWhite.png'; // Qsutra logo
 
 
 
@@ -39,7 +40,7 @@ const [logoLoading, setLogoLoading] = useState(true);
 useEffect(() => {
   const fetchDynamicLogo = async () => {
     try {
-      const response = await fetch('http://localhost:8080/api/logo');
+      const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo');
       if (response.ok) {
         const blob = await response.blob();
         const logoUrl = URL.createObjectURL(blob);
@@ -161,6 +162,8 @@ useEffect(() => {
         return <AboutUs />;
       case 'forms-analytics':
         return <FormsAnalytics />;
+      case 'line-management':
+        return <LineManagement currentUser={user} />;
       default:
         return <FormDashboard user={user} onLogout={onLogout} />;
     }
@@ -188,7 +191,9 @@ useEffect(() => {
       QA: 'Quality Manager',
       AVP: 'Quality HOD',
       ADMIN: 'Admin',
-      MANAGER: 'Manager'
+      MANAGER: 'Manager',
+      QUALITY_ANALYST: 'Quality Analyst',
+      PRODUCTION_SUPERVISOR: 'Production Supervisor'
     };
     return roles[upperRole] || (role ? role.charAt(0).toUpperCase() + role.slice(1).toLowerCase() : 'User');
   };

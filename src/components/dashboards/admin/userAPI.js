@@ -3,7 +3,7 @@ import axios from 'axios';
 
 // Axios instance configuration
 const api = axios.create({
-  baseURL: 'https://qsutrarmsclm.hub.swajyot.co.in:8441/api',
+  baseURL: 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api',
   headers: {
     'Content-Type': 'application/json'
   }
@@ -12,6 +12,8 @@ const api = axios.create({
 // User API abstraction using Axios instance
 export const userAPI = {
   getAll: () => api.get('/users'),
+  
+  getRoles: (params = {}) => api.get('/users/roles', { params }),
   
   getUserById: (id) => api.get(`/users/${id}`),
   
@@ -118,9 +120,9 @@ export const userAPI = {
   deleteProfilePhoto: (userId) => api.delete(`/users/${userId}/profile-photo`),
   
   // Helper methods to get URLs for display
-  getSignatureUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${userId}/signature`,
+  getSignatureUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userId}/signature`,
   
-  getProfilePhotoUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${userId}/profile-photo`,
+  getProfilePhotoUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userId}/profile-photo`,
   
   // Utility method to validate user data before sending
   validateUserData: (userData, isEdit = false) => {

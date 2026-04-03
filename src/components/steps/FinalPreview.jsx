@@ -16,11 +16,17 @@ import {
   Eye,
   CheckCircle,
   XCircle,
+  Plus,
+  Mail,
+  Trash2,
+  Edit3,
+  Save,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
-import Generate8DPdf from "../Generate8DPdf"; // Import your existing PDF component
+import Generate8DPdf from "../Generate8DPdf";
+import { isInitiator } from "../utils/roleUtils";
 
 const StepIcons = {
   d0: FileText,
@@ -130,18 +136,42 @@ export default function FinalPreview({ eventId, isHOD = false }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [isEditingMembers, setIsEditingMembers] = useState(false);
+  const [tempTeamMembers, setTempTeamMembers] = useState([]);
+  const [updatingMembers, setUpdatingMembers] = useState(false);
+  const [approvalComment, setApprovalComment] = useState("");
+  const [memberError, setMemberError] = useState(null);
+  const [memberSuccess, setMemberSuccess] = useState(null);
 
+  // Clear messages after 5 seconds
+  useEffect(() => {
+    if (memberError || memberSuccess) {
+      const timer = setTimeout(() => {
+        setMemberError(null);
+        setMemberSuccess(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [memberError, memberSuccess]);
+
+  // Fetch event data and files
   useEffect(() => {
     const fetchData = async () => {
       if (!eventId) return;
       try {
         setLoading(true);
         const [eventRes, filesRes] = await Promise.all([
-          axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/data/${eventId}`),
-          axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/data/${eventId}/files`),
+          axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventId}`),
+          axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventId}/files`),
         ]);
         if (eventRes.data.success && eventRes.data.data) {
           setEventData(eventRes.data.data);
+          // Initialize tempTeamMembers with current data
+          const d0Data = eventRes.data.data.content?.d0?.[0] || {};
+          const currentMembers = Array.isArray(d0Data.additionalEmails) 
+            ? d0Data.additionalEmails 
+            : [];
+          setTempTeamMembers([...currentMembers]);
         }
         if (filesRes.data.success && filesRes.data.data) {
           setFiles(filesRes.data.data);
@@ -155,13 +185,143 @@ export default function FinalPreview({ eventId, isHOD = false }) {
     fetchData();
   }, [eventId]);
 
+  // Start editing team members
+  const startEditingTeamMembers = () => {
+    setMemberError(null);
+    setMemberSuccess(null);
+    const d0Data = eventData.content?.d0?.[0] || {};
+    const currentMembers = Array.isArray(d0Data.additionalEmails) 
+      ? d0Data.additionalEmails 
+      : [];
+    
+    setTempTeamMembers([...currentMembers]);
+    setIsEditingMembers(true);
+  };
+
+  // Save member changes - Using your working approach
+  const saveTeamMembers = async () => {
+    setMemberError(null);
+    setMemberSuccess(null);
+    
+    try {
+      setUpdatingMembers(true);
+      
+      // Filter valid emails
+      const validMembers = tempTeamMembers
+        .filter(email => email.trim())
+        .map(email => email.trim());
+
+      // Validate emails
+      const invalidEmails = validMembers.filter(email => !isValidEmail(email));
+      if (invalidEmails.length > 0) {
+        setMemberError(`Invalid email format: ${invalidEmails.join(', ')}`);
+        return;
+      }
+
+      // Check for duplicates
+      const uniqueMembers = [...new Set(validMembers)];
+      if (uniqueMembers.length !== validMembers.length) {
+        setMemberError('Duplicate email addresses found. Please remove duplicates.');
+        return;
+      }
+
+      if (validMembers.length === 0) {
+        setMemberError('Please add at least one valid email address');
+        return;
+      }
+
+      // Prepare updated data using your working approach
+      const updatedD0Data = {
+        ...eventData.content?.d0?.[0],
+        additionalEmails: validMembers
+      };
+
+      // Update backend - Using FormData like in D0 form
+      const formDataToSend = new FormData();
+      const jsonPayload = {
+        content: {
+          ...eventData.content,
+          d0: [updatedD0Data]
+        }
+      };
+      
+      formDataToSend.append('jsonContent', JSON.stringify(jsonPayload));
+
+      const res = await axios.put(
+        `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventId}`, 
+        formDataToSend,
+        {
+          headers: { 
+            'Content-Type': 'multipart/form-data' 
+          }
+        }
+      );
+      
+      if (res.data.success) {
+        // Update local state
+        setEventData(prev => ({
+          ...prev,
+          content: {
+            ...prev.content,
+            d0: [updatedD0Data]
+          }
+        }));
+        
+        setMemberSuccess("✅ Team members updated successfully!");
+        setIsEditingMembers(false);
+      } else {
+        throw new Error(res.data.error || 'Failed to update team members');
+      }
+    } catch (err) {
+      console.error("Failed to update team members:", err);
+      setMemberError("❌ Failed to update team members: " + (err.response?.data?.error || err.message));
+    } finally {
+      setUpdatingMembers(false);
+    }
+  };
+
+  // Cancel editing
+  const cancelEditingMembers = () => {
+    setMemberError(null);
+    setMemberSuccess(null);
+    // Reset to original data
+    const d0Data = eventData.content?.d0?.[0] || {};
+    const currentMembers = Array.isArray(d0Data.additionalEmails) 
+      ? d0Data.additionalEmails 
+      : [];
+    setTempTeamMembers([...currentMembers]);
+    setIsEditingMembers(false);
+  };
+
+  // Add new member field
+  const addNewMemberField = () => {
+    setTempTeamMembers(prev => [...prev, ""]);
+  };
+
+  // Remove member field
+  const removeMemberField = (index) => {
+    setTempTeamMembers(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Update member email
+  const updateMemberEmail = (index, email) => {
+    const newEmails = [...tempTeamMembers];
+    newEmails[index] = email;
+    setTempTeamMembers(newEmails);
+  };
+
+  // Validate email format
+  const isValidEmail = (email) => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  };
+
   const getFilesForForm = (formType) => {
     return files.filter(file => file.formType === formType);
   };
 
   const handleFileClick = async (fileId, mimeType, fileName) => {
     try {
-      const res = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/files/${fileId}`, {
+      const res = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/files/${fileId}`, {
         responseType: 'blob',
       });
       const url = URL.createObjectURL(res.data);
@@ -181,18 +341,21 @@ export default function FinalPreview({ eventId, isHOD = false }) {
     setPreviewFile(null);
   };
 
-  // 👇 HOD APPROVAL HANDLERS
+  // HOD APPROVAL HANDLERS
   const handleApprove = async () => {
-    if (!isHOD) return;
+    if (!isHOD || !approvalComment.trim() || approvalComment.trim().length < 10) return;
+    
     try {
       setApproving(true);
       const user = JSON.parse(localStorage.getItem('user'));
-      const res = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/approve/${eventId}`, {
-        userEmail: user.email
+      const res = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/approve/${eventId}`, {
+        userEmail: user.email,
+        comment: approvalComment.trim()
       });
       if (res.data.success) {
         alert("✅ Document approved successfully!");
-        window.location.reload(); // Refresh to update status
+        setApprovalComment("");
+        window.location.reload();
       }
     } catch (err) {
       alert("Approval failed: " + (err.response?.data?.error || err.message));
@@ -202,16 +365,19 @@ export default function FinalPreview({ eventId, isHOD = false }) {
   };
 
   const handleReject = async () => {
-    if (!isHOD) return;
+    if (!isHOD || !approvalComment.trim() || approvalComment.trim().length < 10) return;
+    
     try {
       setRejecting(true);
       const user = JSON.parse(localStorage.getItem('user'));
-      const res = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/reject/${eventId}`, {
-        userEmail: user.email
+      const res = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/reject/${eventId}`, {
+        userEmail: user.email,
+        comment: approvalComment.trim()
       });
       if (res.data.success) {
         alert("❌ Document rejected successfully!");
-        window.location.reload(); // Refresh to update status
+        setApprovalComment("");
+        window.location.reload();
       }
     } catch (err) {
       alert("Rejection failed: " + (err.response?.data?.error || err.message));
@@ -317,6 +483,25 @@ export default function FinalPreview({ eventId, isHOD = false }) {
         Event ID: <span className="font-mono font-semibold">{eventId}</span>
       </p>
 
+      {/* Member Management Messages */}
+      {memberError && (
+        <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-red-800 text-sm flex items-center gap-2">
+            <XCircle size={16} />
+            {memberError}
+          </p>
+        </div>
+      )}
+
+      {memberSuccess && (
+        <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+          <p className="text-green-800 text-sm flex items-center gap-2">
+            <CheckCircle size={16} />
+            {memberSuccess}
+          </p>
+        </div>
+      )}
+
       <div className="space-y-6">
         {stepsOrder.map((stepKey) => {
           const stepData = eventData.content?.[stepKey]?.[0] || {};
@@ -336,11 +521,139 @@ export default function FinalPreview({ eventId, isHOD = false }) {
               <div className="bg-gray-50 p-4 sm:p-5 rounded-lg shadow-sm border">
                 {stepFields[stepKey].map((field) => {
                   const value = stepData[field.key];
+                  
+                  // Special handling for team members with edit option
+                  if (field.key === "additionalEmails" && stepKey === "d0") {
+                    return (
+                      <div key={field.key} className="flex items-start gap-3 py-2 border-b border-gray-200 last:border-b-0 hover:bg-white transition">
+                        <span className="font-medium text-gray-800 min-w-[160px] sm:min-w-[180px]">
+                          {field.label}:
+                        </span>
+                        
+                        <div className="flex-1 min-w-0">
+                          {/* Edit Mode */}
+                          {isEditingMembers ? (
+                            <div className="space-y-3">
+                              {/* Current Members List */}
+                              <div className="max-h-48 overflow-y-auto border rounded-lg p-3 bg-white space-y-2">
+                                {tempTeamMembers.map((email, idx) => (
+                                  <div key={idx} className="flex items-center gap-2 p-2 bg-gray-50 rounded-lg">
+                                    <div className="flex-1">
+                                      <input
+                                        type="email"
+                                        value={email}
+                                        onChange={(e) => updateMemberEmail(idx, e.target.value)}
+                                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                          email && !isValidEmail(email) ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                                        }`}
+                                        placeholder="team.member@example.com"
+                                      />
+                                      {email && !isValidEmail(email) && (
+                                        <p className="text-red-500 text-xs mt-1">Invalid email format</p>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeMemberField(idx)}
+                                      className="p-2 text-red-500 hover:bg-red-100 rounded-full transition-colors duration-200 flex-shrink-0"
+                                      title="Remove member"
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  </div>
+                                ))}
+                                
+                                {tempTeamMembers.length === 0 && (
+                                  <div className="text-center text-gray-500 py-4">
+                                    <Mail size={24} className="mx-auto mb-2 opacity-50" />
+                                    No members added yet. Click "Add Member" below.
+                                  </div>
+                                )}
+                              </div>
+                              
+                              {/* Action Buttons */}
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={addNewMemberField}
+                                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition-colors duration-200"
+                                >
+                                  <Plus size={16} /> Add Member
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={saveTeamMembers}
+                                  disabled={updatingMembers || tempTeamMembers.some(email => email && !isValidEmail(email))}
+                                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  {updatingMembers ? (
+                                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                                  ) : (
+                                    <Save size={16} />
+                                  )}
+                                  {updatingMembers ? 'Saving...' : 'Save Changes'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={cancelEditingMembers}
+                                  disabled={updatingMembers}
+                                  className="flex items-center gap-2 px-4 py-2 bg-gray-600 text-white rounded-lg text-sm hover:bg-gray-700 transition-colors duration-200 disabled:opacity-50"
+                                >
+                                  <X size={16} /> Cancel
+                                </button>
+                              </div>
+                              
+                              {/* Instructions */}
+                              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                                <p className="text-xs text-blue-800">
+                                  <strong>Instructions:</strong> 
+                                  <br/>• Enter valid email addresses of team members
+                                  <br/>• Click "Add Member" to add more fields
+                                  <br/>• Click the trash icon to remove a member
+                                  <br/>• These members will be saved to the 8D event data
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            /* View Mode */
+                            <div className="flex flex-col gap-3">
+                              <div className="flex flex-wrap gap-2">
+                                {tempTeamMembers.length > 0 ? (
+                                  tempTeamMembers.map((email, idx) => (
+                                    <span 
+                                      key={idx} 
+                                      className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm flex items-center gap-2"
+                                    >
+                                      <Mail size={14} />
+                                      {email}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-gray-500 italic">No team members added yet</span>
+                                )}
+                              </div>
+                              
+                              {/* Edit Button for HOD */}
+                              {isHOD || isInitiator && (
+                                <div className="pt-2 border-t border-gray-200 flex justify-start">
+                                  <button
+                                    onClick={startEditingTeamMembers}
+                                    className="flex items-center gap-2 px-4 py-2 text-sm bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+                                  >
+                                    <Edit3 size={16} /> Manage Team Members
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+                  
+                  // Regular field rendering for all other fields
                   return (
-                    <div 
-                      key={field.key} 
-                      className="flex items-start gap-3 py-2 border-b border-gray-200 last:border-b-0 hover:bg-white transition"
-                    >
+                    <div key={field.key} className="flex items-start gap-3 py-2 border-b border-gray-200 last:border-b-0 hover:bg-white transition">
                       <span className="font-medium text-gray-800 min-w-[160px] sm:min-w-[180px]">
                         {field.label}:
                       </span>
@@ -367,7 +680,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
                       >
                         {file.fileType === "IMAGE" ? (
                           <img
-                            src={`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/files/${file.id}`}
+                            src={`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/files/${file.id}`}
                             alt={file.fileName}
                             className="w-full h-20 sm:h-24 object-cover"
                             onError={(e) => {
@@ -395,7 +708,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
           );
         })}
 
-        {/* 👇 HOD APPROVAL SECTION */}
+        {/* HOD APPROVAL SECTION */}
         {isHOD && isApprovalPending && (
           <div className="mt-8 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
             <h3 className="font-semibold text-yellow-800 mb-3 flex items-center gap-2">
@@ -404,12 +717,30 @@ export default function FinalPreview({ eventId, isHOD = false }) {
             </h3>
             <p className="text-sm text-yellow-700 mb-3">
               Please review D0 data above before approving or rejecting this 8D event.
+              <br />
+              <span className="font-medium">Note: A comment of at least 10 characters is required.</span>
             </p>
+
+            {/* Single Comment Input */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Approval/Rejection Comment:
+              </label>
+              <textarea
+                value={approvalComment}
+                onChange={(e) => setApprovalComment(e.target.value)}
+                placeholder="Enter your comment for approval or rejection (min. 10 characters)..."
+                rows="3"
+                className="w-full border border-gray-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            {/* Buttons Side by Side */}
             <div className="flex flex-wrap gap-3">
               <button
                 onClick={handleApprove}
-                disabled={approving}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition disabled:opacity-70"
+                disabled={approving || !approvalComment.trim() || approvalComment.trim().length < 10}
+                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {approving && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}
                 <CheckCircle className="w-4 h-4" />
@@ -417,8 +748,8 @@ export default function FinalPreview({ eventId, isHOD = false }) {
               </button>
               <button
                 onClick={handleReject}
-                disabled={rejecting}
-                className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-70"
+                disabled={rejecting || !approvalComment.trim() || approvalComment.trim().length < 10}
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {rejecting && <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>}
                 <XCircle className="w-4 h-4" />
@@ -428,9 +759,13 @@ export default function FinalPreview({ eventId, isHOD = false }) {
           </div>
         )}
 
-        {/* ✅ DOWNLOAD PDF BUTTON AT THE VERY END — RIGHT ALIGNED */}
+        {/* DOWNLOAD PDF BUTTON AT THE VERY END — RIGHT ALIGNED */}
         <div className="flex justify-end mt-6 pt-4 border-t border-gray-200">
-          <Generate8DPdf title={`8D_Report_${eventId}`} formData={eventData.content || {}} />
+          <Generate8DPdf 
+  title={`8D_Report_${eventId}`} 
+  formData={eventData.content || {}} 
+  eventId={eventId} 
+/>
         </div>
       </div>
 

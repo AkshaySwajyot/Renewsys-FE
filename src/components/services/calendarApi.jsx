@@ -2,7 +2,7 @@
 
 
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://qsutrarmsclm.hub.swajyot.co.in:8441/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api';
 
 // Helper function to get user info from localStorage
 const getUserFromStorage = () => {
@@ -70,6 +70,7 @@ const apiCall = async (endpoint, options = {}) => {
 };
 
 // Format event data for API
+// Format event data for API
 const formatEventForAPI = (eventData) => {
   const formatDateTime = (date) => {
     if (!date) return null;
@@ -90,10 +91,14 @@ const formatEventForAPI = (eventData) => {
     reminders: Array.isArray(eventData.reminders) ? eventData.reminders.map(reminder => ({
       type: (reminder.type || 'popup').toUpperCase(),
       minutes: parseInt(reminder.minutes) || 15
-    })) : [{ type: 'POPUP', minutes: 15 }]
+    })) : [{ type: 'POPUP', minutes: 15 }],
+    // NEW: Production-specific fields
+    assignedLine: eventData.assignedLine || null,
+    productionOrderId: eventData.productionOrderId || null,
+    status: eventData.status || 'UPCOMING'
   };
 };
-
+// Format event data from API with user-specific styling
 // Format event data from API with user-specific styling
 const formatEventFromAPI = (event) => {
   const parseDateTime = (dateString) => {
@@ -101,32 +106,44 @@ const formatEventFromAPI = (event) => {
     return new Date(dateString);
   };
 
-  // Determine event styling based on user relationship
-  const getEventStyle = (userRelationship) => {
+  // NEW: Enhanced event styling with status indicators
+  const getEventStyle = (userRelationship, status) => {
+    // Status-based styling
+    const statusStyles = {
+      UPCOMING: { backgroundColor: '#fbbf24', borderColor: '#f59e0b', className: 'event-upcoming' },
+      RUNNING: { backgroundColor: '#10b981', borderColor: '#059669', className: 'event-running' },
+      COMPLETED: { backgroundColor: '#6b7280', borderColor: '#4b5563', className: 'event-completed' },
+      FINISHED: { backgroundColor: '#8b5cf6', borderColor: '#7c3aed', className: 'event-finished' }
+    };
+
+    const statusStyle = statusStyles[status] || statusStyles.UPCOMING;
+
+    // User relationship overlay
     switch (userRelationship) {
       case 'owner':
         return {
-          borderColor: '#1d4ed8', // Blue-700
-          backgroundColor: '#3b82f6', // Blue-500
-          className: 'event-owned'
+          ...statusStyle,
+          borderLeft: '4px solid #1d4ed8',
+          className: `${statusStyle.className} event-owned`
         };
       case 'attendee':
         return {
-          borderColor: '#059669', // Green-600  
-          backgroundColor: '#10b981', // Green-500
-          className: 'event-attending'
+          ...statusStyle,
+          borderLeft: '4px solid #059669', 
+          className: `${statusStyle.className} event-attending`
         };
       default:
         return {
-          borderColor: '#6b7280', // Gray-500
-          backgroundColor: '#9ca3af', // Gray-400
-          className: 'event-other'
+          ...statusStyle,
+          borderLeft: '4px solid #6b7280',
+          className: `${statusStyle.className} event-other`
         };
     }
   };
 
   const userRelationship = event.userRelationship || 'none';
-  const eventStyle = getEventStyle(userRelationship);
+  const status = event.status || 'UPCOMING';
+  const eventStyle = getEventStyle(userRelationship, status);
 
   return {
     id: event.id,
@@ -149,6 +166,11 @@ const formatEventFromAPI = (event) => {
     createdAt: event.createdAt ? parseDateTime(event.createdAt) : null,
     updatedAt: event.updatedAt ? parseDateTime(event.updatedAt) : null,
     createdBy: event.createdBy,
+    // NEW: Production-specific fields
+    assignedLine: event.assignedLine,
+    productionOrderId: event.productionOrderId,
+    status: status,
+    completedAt: event.completedAt ? parseDateTime(event.completedAt) : null,
     // User relationship properties
     isOwner: Boolean(event.isOwner),
     isAttendee: Boolean(event.isAttendee),
@@ -158,7 +180,9 @@ const formatEventFromAPI = (event) => {
     resource: {
       userRelationship: userRelationship,
       isOwner: Boolean(event.isOwner),
-      isAttendee: Boolean(event.isAttendee)
+      isAttendee: Boolean(event.isAttendee),
+      status: status,
+      assignedLine: event.assignedLine
     }
   };
 };
@@ -168,6 +192,79 @@ export const calendarAPI = {
   getCurrentUser() {
     return getUserFromStorage();
   },
+
+  // NEW: Get events by production line (for operators)
+// async getEventsByLine(line) {
+//   try {
+//     console.log('API: Getting events by line...', line);
+//     const events = await apiCall(`/events/line/${line}`);
+//     // Filter out completed events with delay (hide after 1 hour of completion)
+//     const activeEvents = events.filter(event => {
+//       if (event.status === 'COMPLETED' || event.status === 'FINISHED') {
+//         const completedAt = new Date(event.completedAt || event.updatedAt);
+//         const now = new Date();
+//         const hoursSinceCompletion = (now - completedAt) / (1000 * 60 * 60);
+//         return hoursSinceCompletion < 1; // Show for 1 hour after completion
+//       }
+//       return true;
+//     });
+//     return Array.isArray(activeEvents) ? activeEvents.map(formatEventFromAPI) : [];
+//   } catch (error) {
+//     console.error('API: Error getting events by line:', error);
+//     throw new Error('Failed to fetch line events.');
+//   }
+// },
+
+// NEW: Get all active events (for supervisors)
+// CORRECTED: Remove the client-side filtering
+async getAllActiveEvents() {
+  try {
+    console.log('API: Getting all active events...');
+    const events = await apiCall('/events/active');
+    return Array.isArray(events) ? events.map(formatEventFromAPI) : [];
+  } catch (error) {
+    console.error('API: Error getting all active events:', error);
+    throw new Error('Failed to fetch active events.');
+  }
+},
+
+async getEventsByLine(line) {
+  try {
+    console.log('API: Getting events by line...', line);
+    const events = await apiCall(`/events/line/${line}`);
+    return Array.isArray(events) ? events.map(formatEventFromAPI) : [];
+  } catch (error) {
+    console.error('API: Error getting events by line:', error);
+    throw new Error('Failed to fetch line events.');
+  }
+},
+
+// NEW: Update event status
+async updateEventStatus(eventId, status) {
+  try {
+    console.log('API: Updating event status...', eventId, status);
+    const event = await apiCall(`/events/${eventId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, completedAt: new Date().toISOString() })
+    });
+    return formatEventFromAPI(event);
+  } catch (error) {
+    console.error('API: Error updating event status:', error);
+    throw new Error('Failed to update event status.');
+  }
+},
+
+// NEW: Get events by production order ID
+async getEventsByProductionOrder(orderId) {
+  try {
+    console.log('API: Getting events by production order...', orderId);
+    const events = await apiCall(`/events/production-order/${orderId}`);
+    return Array.isArray(events) ? events.map(formatEventFromAPI) : [];
+  } catch (error) {
+    console.error('API: Error getting events by production order:', error);
+    throw new Error('Failed to fetch production order events.');
+  }
+},
 
   // Get all events (admin view)
   async getAllEvents() {
@@ -447,6 +544,7 @@ export const calendarAPI = {
 };
 
 // Export helper functions
+// Export helper functions
 export const apiHelpers = {
   makeApiCall: apiCall,
   formatEventForAPI,
@@ -472,6 +570,42 @@ export const apiHelpers = {
       default:
         return { backgroundColor: '#9ca3af', borderColor: '#6b7280' };
     }
+  },
+  
+  // NEW: Status icons for calendar events
+  getStatusIcon: (status) => {
+    const statusIcons = {
+      UPCOMING: '⏰',      // Clock
+      RUNNING: '🔄',       // Refresh
+      COMPLETED: '✅',     // Check
+      FINISHED: '🏁'       // Flag
+    };
+    return statusIcons[status] || '📅';
+  },
+  
+  // NEW: Enhanced event styling with status
+  getEventStyleWithStatus: (userRelationship, status) => {
+    const statusColors = {
+      UPCOMING: { bg: '#fef3c7', border: '#f59e0b', text: '#92400e' },
+      RUNNING: { bg: '#d1fae5', border: '#10b981', text: '#065f46' },
+      COMPLETED: { bg: '#f3f4f6', border: '#6b7280', text: '#374151' },
+      FINISHED: { bg: '#f3e8ff', border: '#8b5cf6', text: '#5b21b6' }
+    };
+    
+    const colors = statusColors[status] || statusColors.UPCOMING;
+    
+    return {
+      style: {
+        backgroundColor: colors.bg,
+        borderColor: colors.border,
+        color: colors.text,
+        borderRadius: '6px',
+        border: `2px solid ${colors.border}`,
+        fontSize: '12px',
+        padding: '2px 6px',
+        fontWeight: '500'
+      }
+    };
   }
 };
 

@@ -8,11 +8,12 @@ import {
   UserCircle2,
   Info,
   Eye,
-  X,
 } from "lucide-react";
 import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 import axios from "axios";
+import PhoneInput from "react-phone-input-2";
+import "react-phone-input-2/lib/style.css";
 import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
@@ -23,7 +24,14 @@ export default function D1FormTeam({ eventId, updateParent }) {
       teamLeader: "",
       dateFormed: "",
       responsibilities: "",
-      suppliers: [{ name: "", role: "", department: "", contact: "" }],
+      suppliers: [{ 
+        name: "", 
+        role: "", 
+        department: "", 
+        contact: "",
+        countryCode: "in", // Default to India
+        dialCode: "+91"    // Default to India
+      }],
       customers: [],
       showCustomers: false,
     },
@@ -31,23 +39,166 @@ export default function D1FormTeam({ eventId, updateParent }) {
   const [recordId, setRecordId] = useState(null);
   const [existingData, setExistingData] = useState({});
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // Debug function to log API response
+  const debugApiResponse = (response) => {
+    console.log("=== D1 API RESPONSE DEBUG ===");
+    console.log("Full response:", response);
+    console.log("Response data:", response.data);
+    console.log("Response data.data:", response.data?.data);
+    console.log("Content:", response.data?.data?.content);
+    console.log("D1 content:", response.data?.data?.content?.d1);
+    console.log("===========================");
+  };
 
   useEffect(() => {
     const fetchRecord = async () => {
       if (!eventId) return;
+      
+      setLoading(true);
       try {
-        const res = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/data/${eventId}`);
+        console.log("Fetching D1 data for eventId:", eventId);
+        const res = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventId}`);
+        
+        // Debug the response
+        debugApiResponse(res);
+        
         if (res.data?.data) {
           const eventData = res.data.data;
+          setRecordId(eventData.id || eventData.eventNo);
+          setExistingData(eventData);
+          
+          let d1Data = null;
+          
+          // Handle different possible data structures
           if (eventData.content?.d1 && Array.isArray(eventData.content.d1) && eventData.content.d1.length > 0) {
-            const d1Data = eventData.content.d1[0];
-            setRecordId(eventData.id || eventData.eventNo);
-            setExistingData(eventData);
-            setRows([d1Data]);
+            d1Data = eventData.content.d1[0];
+          } else if (eventData.d1 && Array.isArray(eventData.d1) && eventData.d1.length > 0) {
+            d1Data = eventData.d1[0];
+          } else if (eventData.content && typeof eventData.content === 'object') {
+            // If content is directly the d1 data
+            d1Data = eventData.content;
           }
+          
+          console.log("Extracted D1 data:", d1Data);
+          
+          if (d1Data) {
+            // Process suppliers with proper fallbacks
+            const processedSuppliers = (d1Data.suppliers || []).map(supplier => {
+              // Extract country code and dial code from existing contact data
+              let countryCode = "in"; // Default to India
+              let dialCode = "+91";   // Default to India
+              
+              if (supplier.contact) {
+                // If we have existing country data, use it
+                if (supplier.countryCode && supplier.dialCode) {
+                  countryCode = supplier.countryCode;
+                  dialCode = supplier.dialCode;
+                } else {
+                  // Try to extract from phone number format
+                  const phoneMatch = supplier.contact.match(/^(\+\d+)/);
+                  if (phoneMatch) {
+                    dialCode = phoneMatch[1];
+                    // Map common dial codes to country codes
+                    const dialCodeMap = {
+                      "+91": "in",
+                      "+1": "us",
+                      "+44": "gb",
+                      "+49": "de",
+                      "+33": "fr",
+                      "+81": "jp",
+                      "+86": "cn",
+                    };
+                    countryCode = dialCodeMap[dialCode] || "in";
+                  }
+                }
+              }
+              
+              return {
+                name: supplier.name || "",
+                role: supplier.role || "",
+                department: supplier.department || "",
+                contact: supplier.contact || "",
+                countryCode: countryCode,
+                dialCode: dialCode
+              };
+            });
+            
+            // Ensure at least one supplier exists
+            if (processedSuppliers.length === 0) {
+              processedSuppliers.push({ 
+                name: "", 
+                role: "", 
+                department: "", 
+                contact: "",
+                countryCode: "in",
+                dialCode: "+91"
+              });
+            }
+            
+            // Process customers with proper fallbacks
+            const processedCustomers = (d1Data.customers || []).map(customer => {
+              // Extract country code and dial code from existing contact data
+              let countryCode = "in";
+              let dialCode = "+91";
+              
+              if (customer.contact) {
+                if (customer.countryCode && customer.dialCode) {
+                  countryCode = customer.countryCode;
+                  dialCode = customer.dialCode;
+                } else {
+                  const phoneMatch = customer.contact.match(/^(\+\d+)/);
+                  if (phoneMatch) {
+                    dialCode = phoneMatch[1];
+                    const dialCodeMap = {
+                      "+91": "in",
+                      "+1": "us",
+                      "+44": "gb",
+                      "+49": "de",
+                      "+33": "fr",
+                      "+81": "jp",
+                      "+86": "cn",
+                    };
+                    countryCode = dialCodeMap[dialCode] || "in";
+                  }
+                }
+              }
+              
+              return {
+                name: customer.name || "",
+                role: customer.role || "",
+                department: customer.department || "",
+                contact: customer.contact || "",
+                countryCode: countryCode,
+                dialCode: dialCode
+              };
+            });
+            
+            const updatedD1Data = {
+              eventId: d1Data.eventId || eventId,
+              teamLeader: d1Data.teamLeader || "",
+              dateFormed: d1Data.dateFormed || "",
+              responsibilities: d1Data.responsibilities || "",
+              suppliers: processedSuppliers,
+              customers: processedCustomers,
+              showCustomers: (d1Data.customers && d1Data.customers.length > 0) || false
+            };
+            
+            console.log("Final processed D1 data:", updatedD1Data);
+            setRows([updatedD1Data]);
+          } else {
+            console.log("No D1 data found, using default form");
+            // Keep the default form if no data found
+          }
+        } else {
+          console.log("No data found in response");
         }
       } catch (err) {
-        console.error("Error fetching existing event:", err);
+        console.error("Error fetching existing D1 event:", err);
+        alert("Error loading existing D1 data: " + (err.response?.data?.message || err.message));
+      } finally {
+        setLoading(false);
       }
     };
     fetchRecord();
@@ -61,15 +212,39 @@ export default function D1FormTeam({ eventId, updateParent }) {
     updateRows(newRows);
   };
 
-  const handleMemberChange = (rowIndex, type, memberIndex, e) => {
+  const handleMemberChange = (rowIndex, type, memberIndex, field, value) => {
     const newRows = [...rows];
-    newRows[rowIndex][type][memberIndex][e.target.name] = e.target.value;
+    newRows[rowIndex][type][memberIndex][field] = value;
+    updateRows(newRows);
+  };
+
+  // Handle phone number change using react-phone-input-2
+  const handlePhoneChange = (rowIndex, type, memberIndex, value, country) => {
+    const newRows = [...rows];
+    const member = newRows[rowIndex][type][memberIndex];
+    
+    // Update contact with full international number
+    member.contact = value;
+    
+    // Update country info
+    if (country) {
+      member.countryCode = country.countryCode.toLowerCase();
+      member.dialCode = country.dialCode;
+    }
+    
     updateRows(newRows);
   };
 
   const addMember = (rowIndex, type) => {
     const newRows = [...rows];
-    newRows[rowIndex][type].push({ name: "", role: "", department: "", contact: "" });
+    newRows[rowIndex][type].push({ 
+      name: "", 
+      role: "", 
+      department: "", 
+      contact: "",
+      countryCode: "in",
+      dialCode: "+91"
+    });
     updateRows(newRows);
   };
 
@@ -86,19 +261,54 @@ export default function D1FormTeam({ eventId, updateParent }) {
     updateRows(newRows);
   };
 
+  // Validate phone numbers before submission
+  const validateAllPhoneNumbers = () => {
+    const errors = [];
+    
+    rows.forEach((row, rowIndex) => {
+      // Validate supplier phone numbers
+      row.suppliers.forEach((supplier, supplierIndex) => {
+        if (supplier.contact && supplier.contact.length < 8) { // Basic length check
+          errors.push(`Supplier ${supplierIndex + 1} (${supplier.name || 'Unnamed'}): Phone number is too short`);
+        }
+      });
+      
+      // Validate customer phone numbers
+      if (row.showCustomers) {
+        row.customers.forEach((customer, customerIndex) => {
+          if (customer.contact && customer.contact.length < 8) {
+            errors.push(`Customer ${customerIndex + 1} (${customer.name || 'Unnamed'}): Phone number is too short`);
+          }
+        });
+      }
+    });
+    
+    return errors;
+  };
+
   const handleSubmit = async () => {
+    // Validate phone numbers before submission
+    const phoneErrors = validateAllPhoneNumbers();
+    if (phoneErrors.length > 0) {
+      alert(`Please fix the following phone number errors:\n\n${phoneErrors.join('\n')}`);
+      return;
+    }
+
     try {
       const payload = { d1: rows };
       const formData = new FormData();
       formData.append('jsonContent', JSON.stringify(payload));
+      
+      console.log("Submitting D1 data:", payload);
+      
       if (recordId) {
         const eventNo = rows[0].eventId || recordId;
-        await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/data/${eventNo}`, formData, {
+        await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventNo}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         alert("D1 form updated successfully!");
       } else {
-        const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8441/api/eightd/data", formData, {
+        const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data", formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         if (res.data?.data?.id) {
@@ -112,9 +322,17 @@ export default function D1FormTeam({ eventId, updateParent }) {
       if (updateParent) updateParent(rows);
     } catch (err) {
       console.error(err);
-      alert("Failed to submit D1 form.");
+      alert("Failed to submit D1 form: " + (err.response?.data?.message || err.message));
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center py-8">
+        <div className="text-lg">Loading D1 data...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 w-full max-w-5xl mx-auto px-2 sm:px-4">
@@ -213,29 +431,68 @@ export default function D1FormTeam({ eventId, updateParent }) {
               {row.suppliers.map((member, memberIndex) => (
                 <div
                   key={memberIndex}
-                  className="grid grid-cols-1 md:grid-cols-4 gap-2 sm:gap-4 items-center bg-gray-50 p-3 sm:p-4 rounded-lg shadow-sm border border-gray-200"
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 items-center bg-gray-50 p-3 sm:p-4 rounded-lg shadow-sm border border-gray-200"
                 >
-                  {["name", "role", "department", "contact"].map((field) => (
+                  {/* Name */}
+                  <div className="lg:col-span-3">
                     <input
-                      key={field}
                       type="text"
-                      name={field}
-                      placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
-                      value={member[field]}
-                      onChange={(e) =>
-                        handleMemberChange(rowIndex, "suppliers", memberIndex, e)
-                      }
-                      className="rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-green-500"
+                      name="name"
+                      placeholder="Name"
+                      value={member.name}
+                      onChange={(e) => handleMemberChange(rowIndex, "suppliers", memberIndex, "name", e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-green-500"
                     />
-                  ))}
+                  </div>
+                  
+                  {/* Role */}
+                  <div className="lg:col-span-2">
+                    <input
+                      type="text"
+                      name="role"
+                      placeholder="Role"
+                      value={member.role}
+                      onChange={(e) => handleMemberChange(rowIndex, "suppliers", memberIndex, "role", e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-green-500"
+                    />
+                  </div>
+                  
+                  {/* Department */}
+                  <div className="lg:col-span-2">
+                    <input
+                      type="text"
+                      name="department"
+                      placeholder="Department"
+                      value={member.department}
+                      onChange={(e) => handleMemberChange(rowIndex, "suppliers", memberIndex, "department", e.target.value)}
+                      className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-green-500"
+                    />
+                  </div>
+                  
+                  {/* Phone Number using react-phone-input-2 */}
+                  <div className="lg:col-span-4">
+                    <label className="text-xs text-gray-600 mb-1 block">Phone Number</label>
+                    <PhoneInput
+                      country={member.countryCode || "in"}
+                      value={member.contact}
+                      onChange={(value, country) => handlePhoneChange(rowIndex, "suppliers", memberIndex, value, country)}
+                      inputClass="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-green-500"
+                      buttonClass="border-gray-300"
+                      dropdownClass="text-sm"
+                    />
+                  </div>
+                  
+                  {/* Remove Button */}
                   {row.suppliers.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeMember(rowIndex, "suppliers", memberIndex)}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      <Trash2 size={16} className="sm:w-5 sm:h-5" />
-                    </button>
+                    <div className="lg:col-span-1 flex ml-16 justify-center">
+                      <button
+                        type="button"
+                        onClick={() => removeMember(rowIndex, "suppliers", memberIndex)}
+                        className="text-red-500 hover:text-red-700 mt-6"
+                      >
+                        <Trash2 size={16} className="sm:w-5 sm:h-5" />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -271,29 +528,68 @@ export default function D1FormTeam({ eventId, updateParent }) {
                 {row.customers.map((member, memberIndex) => (
                   <div
                     key={memberIndex}
-                    className="grid grid-cols-1 md:grid-cols-4 gap-2 sm:gap-4 items-center bg-gray-50 p-3 sm:p-4 rounded-lg shadow-sm border border-gray-200"
+                    className="grid grid-cols-1 lg:grid-cols-12 gap-2 sm:gap-3 items-center bg-gray-50 p-3 sm:p-4 rounded-lg shadow-sm border border-gray-200"
                   >
-                    {["name", "role", "department", "contact"].map((field) => (
+                    {/* Name */}
+                    <div className="lg:col-span-3">
                       <input
-                        key={field}
                         type="text"
-                        name={field}
-                        placeholder={field.charAt(0).toUpperCase() + field.slice(1)}
-                        value={member[field]}
-                        onChange={(e) =>
-                          handleMemberChange(rowIndex, "customers", memberIndex, e)
-                        }
-                        className="rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-blue-500"
+                        name="name"
+                        placeholder="Name"
+                        value={member.name}
+                        onChange={(e) => handleMemberChange(rowIndex, "customers", memberIndex, "name", e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-blue-500"
                       />
-                    ))}
+                    </div>
+                    
+                    {/* Role */}
+                    <div className="lg:col-span-2">
+                      <input
+                        type="text"
+                        name="role"
+                        placeholder="Role"
+                        value={member.role}
+                        onChange={(e) => handleMemberChange(rowIndex, "customers", memberIndex, "role", e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                    
+                    {/* Department */}
+                    <div className="lg:col-span-2">
+                      <input
+                        type="text"
+                        name="department"
+                        placeholder="Department"
+                        value={member.department}
+                        onChange={(e) => handleMemberChange(rowIndex, "customers", memberIndex, "department", e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-blue-500"
+                      />
+                    </div>
+                    
+                    {/* Phone Number using react-phone-input-2 */}
+                    <div className="lg:col-span-4">
+                      <label className="text-xs text-gray-600 mb-1 block">Phone Number</label>
+                      <PhoneInput
+                        country={member.countryCode || "in"}
+                        value={member.contact}
+                        onChange={(value, country) => handlePhoneChange(rowIndex, "customers", memberIndex, value, country)}
+                        inputClass="w-full rounded-lg border border-gray-300 px-2 py-1 sm:px-3 sm:py-2 text-xs sm:text-sm shadow-sm focus:ring-2 focus:ring-blue-500"
+                        buttonClass="border-gray-300"
+                        dropdownClass="text-sm"
+                      />
+                    </div>
+                    
+                    {/* Remove Button */}
                     {row.customers.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => removeMember(rowIndex, "customers", memberIndex)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        <Trash2 size={16} className="sm:w-5 sm:h-5" />
-                      </button>
+                      <div className="lg:col-span-1 flex ml-16 justify-center">
+                        <button
+                          type="button"
+                          onClick={() => removeMember(rowIndex, "customers", memberIndex)}
+                          className="text-red-500 hover:text-red-700 mt-6"
+                        >
+                          <Trash2 size={16} className="sm:w-5 sm:h-5" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}

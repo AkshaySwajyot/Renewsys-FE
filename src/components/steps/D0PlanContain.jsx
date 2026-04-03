@@ -28,7 +28,7 @@ import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import Drawer from "../Drawer";
 import axios from "axios";
-import { createForumGroup } from "../services/forumapi";
+import { createForumGroup } from "../forum/Api/forumapi";
 import FinalPreview from "./FinalPreview";
 
 // import { useAuth } from "../context/AuthContext"; // 👈 Adjust path as needed
@@ -92,7 +92,7 @@ export default function D0PlanContain({ eventId = null, updateParent }) {
   const [loading, setLoading] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
-  const API_BASE_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8441";
+  const API_BASE_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472";
   const API_URL_JSON = `${API_BASE_URL}/api/eightd/data`;
 
   // Fetch existing data
@@ -386,26 +386,38 @@ export default function D0PlanContain({ eventId = null, updateParent }) {
           .map(e => e.trim())
           .filter(e => e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
         const allMembers = [...new Set([primaryEmail, ...additionalEmails].filter(Boolean))];
-        if (allMembers.length > 0) {
-          const groupData = {
-            groupId: formData.eventNo,
-            groupName: `8D Event: ${formData.eventNo}`,
-            description: `Defect: ${formData.defectCode} | Part: ${formData.partName} | Plant: ${formData.plantLine}`,
-            createdBy: primaryEmail || allMembers[0],
-            members: allMembers,
-            meta: {
-              formType: "8D-D0",
-              plantLine: formData.plantLine,
-              partName: formData.partName,
-              defectCode: formData.defectCode,
-              dateDiscovered: formData.dateDiscovered,
-              eventNo: formData.eventNo,
-            },
-          };
-          await createForumGroup(groupData);
-          alert(`✅ Forum group created! ${allMembers.length} team member(s) added.`);
-        }
-
+// ✅ FIX: Always use the CURRENT LOGGED-IN USER's email as creator
+// ✅ FIXED: 8D Forum Group Creation (REPLACE THIS PART)
+if (allMembers.length > 0 && (user?.role === "MASTER" || user?.role === "ADMIN" || user?.role === "INITIATOR")) {
+  const creator = user.email;
+  
+  const eightDGroupData = {
+    groupId: formData.eventNo, // "EVT-17" format
+    groupName: `8D Event: ${formData.eventNo}`,
+    description: `Defect: ${formData.defectCode} | Part: ${formData.partName}`,
+    createdBy: creator,
+    members: allMembers
+  };
+  
+  try {
+    console.log('🎯 Creating 8D forum group for event:', formData.eventNo);
+    
+    // DIRECT CALL to 8D forum backend
+    const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/forum/8d/groups', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(eightDGroupData)
+    });
+    
+    if (response.ok) {
+      console.log('✅ 8D Forum group created successfully');
+    } else {
+      console.log('ℹ️ Group might already exist, continuing...');
+    }
+  } catch (error) {
+    console.log('⚠️ Group creation note:', error.message);
+  }
+}
         // 👇 UPDATE LOCAL STATE & PARENT WITH STATUS
         setFormData(prev => ({
           ...prev,

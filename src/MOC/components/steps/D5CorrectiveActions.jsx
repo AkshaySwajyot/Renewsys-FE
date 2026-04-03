@@ -6,7 +6,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D5CorrectiveActions({ eventId = null, updateParent }) {
-  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data";
+  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data";
 
   const predefinedActions = [
     "Hiring additional staff to reduce workload and improve safety and quality standards.",

@@ -1,227 +1,230 @@
-// src/components/forum/ThreadComposer.jsx
-import React, { useState, useRef, useEffect, useCallback } from "react";
-import axios from "axios";
+// src/Components/forum/ThreadComposer.jsx
+import React, { useState, useRef, useEffect } from "react";
 import {
   Paperclip,
-  Camera,
   Send,
   X,
-  Image as ImageIcon,
-  Video as VideoIcon,
+  ImageIcon,
+  VideoIcon,
   FileText,
   MapPin,
   Calendar,
-  Video,
-  Circle,
   Mic,
   StopCircle,
+  AlertCircle,
+  Camera,
+  Plus,
+  Image as ImageIconOutline,
 } from "lucide-react";
-import { useAuth } from "../../hooks/useAuth";
 
 const ThreadComposer = ({
   groupId,
   onThreadCreated,
   onInputStart,
   onInputEnd,
+  username,
 }) => {
-  const { user } = useAuth();
   const [content, setContent] = useState("");
   const [attachments, setAttachments] = useState([]);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-  const [isCapturing, setIsCapturing] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [stream, setStream] = useState(null);
+  const [audioRecordingTime, setAudioRecordingTime] = useState(0);
+  const [micError, setMicError] = useState(false);
+  const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+  const [cameraStream, setCameraStream] = useState(null);
   const [mediaRecorder, setMediaRecorder] = useState(null);
-  const [voiceStream, setVoiceStream] = useState(null);
-  const [voiceRecorder, setVoiceRecorder] = useState(null);
-  const [attachmentMenu, setAttachmentMenu] = useState(false);
-  const [eventModal, setEventModal] = useState(false);
-  const [eventData, setEventData] = useState({ title: "", date: "" });
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
-  const textareaRef = useRef(null);
+  const [previewMedia, setPreviewMedia] = useState(null);
+  const [eventForm, setEventForm] = useState({ open: false, title: "", datetime: "" });
+  const [error, setError] = useState("");
+  const videoChunksRef = useRef([]);
+  const recordingTimerRef = useRef(null);
+  const audioTimerRef = useRef(null);
+
   const videoRef = useRef(null);
-  const canvasRef = useRef(null);
-  const recordedChunks = useRef([]);
+  const fileInputRef = useRef(null);
   const voiceChunks = useRef([]);
-  const attachmentMenuRef = useRef(null);
+  const voiceRecorderRef = useRef(null);
+  const voiceStreamRef = useRef(null);
 
-  // Auto-resize textarea
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      const scrollHeight = textareaRef.current.scrollHeight;
-      textareaRef.current.style.height = Math.min(scrollHeight, 120) + "px";
-    }
-  }, [content]);
-
-  // Close attachment menu when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (attachmentMenuRef.current && !attachmentMenuRef.current.contains(event.target)) {
-        setAttachmentMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Cleanup media on unmount
+  // Cleanup streams on unmount
   useEffect(() => {
     return () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-      if (voiceStream) voiceStream.getTracks().forEach((t) => t.stop());
+      if (cameraStream) {
+        cameraStream.getTracks().forEach((t) => t.stop());
+      }
+      if (voiceStreamRef.current) {
+        voiceStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+      if (audioTimerRef.current) clearInterval(audioTimerRef.current);
     };
-  }, [stream, voiceStream]);
+  }, [cameraStream]);
 
-  // Recording timer
+  // Bind camera stream to video element when modal opens
   useEffect(() => {
-    let timerId;
-    if (isRecording || isRecordingVoice) {
-      setRecordingTime(0);
-      timerId = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
+    if (cameraModalOpen && cameraStream && videoRef.current) {
+      videoRef.current.srcObject = cameraStream;
     }
-    return () => clearInterval(timerId);
-  }, [isRecording, isRecordingVoice]);
+  }, [cameraModalOpen, cameraStream]);
 
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  // Start camera preview — assign stream AFTER video element is ready
+  const openCamera = async () => {
+    try {
+      // Use browser default camera (prefer front-facing for user-facing apps)
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: 'user' } 
+      });
+      setCameraStream(stream);
+      setCameraModalOpen(true);
+      setError(""); // Clear any previous error
+    } catch (err) {
+      console.error(err);
+      setError("Camera access denied. Please allow camera access in your browser settings and refresh the page.");
+    }
   };
 
-  const stopWebcamCapture = () => {
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    if (mediaRecorder && isRecording) mediaRecorder.stop();
-    setStream(null);
-    setMediaRecorder(null);
-    setIsCapturing(false);
-    setIsRecording(false);
+  const closeCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((t) => t.stop());
+    }
+    setCameraStream(null);
+    setCameraModalOpen(false);
+    setIsRecordingVideo(false);
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      mediaRecorder.stop();
+    }
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
     setRecordingTime(0);
   };
 
-  const handleCameraClick = async () => {
-    if (isCapturing) return stopWebcamCapture();
-    try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-        audio: true,
-      });
-      setStream(mediaStream);
-      setTimeout(() => {
-        if (videoRef.current) videoRef.current.srcObject = mediaStream;
-      }, 100);
-      setIsCapturing(true);
-      setIsRecording(false);
-    } catch (err) {
-      setError("Camera access denied.");
-    }
-  };
-
   const takePhoto = () => {
+    if (!videoRef.current || !cameraStream) return;
+    const canvas = document.createElement("canvas");
     const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas || !video.srcObject) return;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
-    canvas.width = video.videoWidth || video.clientWidth;
-    canvas.height = video.videoHeight || video.clientHeight;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (blob) {
-        const file = new File([blob], `photo_${Date.now()}.jpg`, { type: "image/jpeg" });
-        handleFileUpload([file]);
-        stopWebcamCapture();
-      }
-    }, "image/jpeg", 0.85);
-  };
-
-  const toggleVideoRecording = async () => {
-    if (isRecording) {
-      mediaRecorder?.stop();
-      return;
-    }
-    try {
-      let mediaStream = stream;
-      if (!mediaStream) {
-        mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: true,
-        });
-        setStream(mediaStream);
-        setTimeout(() => {
-          if (videoRef.current) videoRef.current.srcObject = mediaStream;
-        }, 100);
-      }
-      recordedChunks.current = [];
-      const recorder = new MediaRecorder(mediaStream, { mimeType: "video/webm;codecs=vp9,opus" });
-      recorder.ondataavailable = (e) => recordedChunks.current.push(e.data);
-      recorder.onstop = () => {
-        const blob = new Blob(recordedChunks.current, { type: "video/webm" });
-        const file = new File([blob], `video_${Date.now()}.webm`, { type: "video/webm" });
-        handleFileUpload([file]);
-        stopWebcamCapture();
-      };
-      recorder.start();
-      setMediaRecorder(recorder);
-      setIsRecording(true);
-      setIsCapturing(true);
-    } catch (err) {
-      setError("Failed to start recording.");
-    }
-  };
-
-  const handleVoiceRecording = async () => {
-    if (isRecordingVoice) {
-      voiceRecorder?.stop();
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setVoiceStream(stream);
-      voiceChunks.current = [];
-      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus" });
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) voiceChunks.current.push(e.data);
-      };
-      recorder.onstop = () => {
-        const blob = new Blob(voiceChunks.current, { type: "audio/webm" });
-        const file = new File([blob], `voice_${Date.now()}.webm`, { type: "audio/webm" });
-        handleFileUpload([file]);
-        setVoiceStream(null);
-        setIsRecordingVoice(false);
-      };
-      recorder.start();
-      setVoiceRecorder(recorder);
-      setIsRecordingVoice(true);
-    } catch (err) {
-      setError("Microphone access denied.");
-    }
-  };
-
-  const handleFileUpload = async (files) => {
-    if (files.length === 0) return;
-    setUploading(true);
-    setError("");
-    try {
-      const uploadPromises = files.map(async (file) => {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await axios.post(
-          `https://qsutrarmsclm.hub.swajyot.co.in:8441/api/forum/groups/${groupId}/threads/upload`,
-          formData
-        );
-        return res.data;
+    ctx.drawImage(video, 0, 0);
+    canvas.toBlob(async (blob) => {
+      const file = new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" });
+      const base64 = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.readAsDataURL(blob);
       });
-      const uploaded = await Promise.all(uploadPromises);
-      setAttachments((prev) => [...prev, ...uploaded]);
-    } catch (err) {
-      setError("Upload failed.");
-    } finally {
-      setUploading(false);
+
+      setPreviewMedia({
+        type: "image",
+        blob,
+        base64,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+      });
+      closeCamera();
+    }, "image/jpeg");
+  };
+
+  const startVideoRecording = async () => {
+    if (!cameraStream) return;
+
+    try {
+      // Try to add audio track for video recording
+      const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const audioTrack = audioStream.getAudioTracks()[0];
+      cameraStream.addTrack(audioTrack);
+      console.log("Audio track added for video recording");
+    } catch (audioErr) {
+      console.warn("Audio access denied, recording video without audio", audioErr);
+      // Continue without audio
     }
+
+    // Reset and start timer
+    setRecordingTime(0);
+    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    const startTime = Date.now();
+    recordingTimerRef.current = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      setRecordingTime(elapsed);
+      // Auto-stop at 30s
+      if (elapsed >= 30) {
+        stopVideoRecording();
+      }
+    }, 1000);
+
+    const recorder = new MediaRecorder(cameraStream);
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) {
+        videoChunksRef.current.push(e.data);
+      }
+    };
+    recorder.onstop = async () => {
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      setRecordingTime(0);
+
+      const blob = new Blob(videoChunksRef.current, { type: "video/webm" });
+      const file = new File([blob], `video-${Date.now()}.webm`, { type: "video/webm" });
+
+      const base64 = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.readAsDataURL(blob);
+      });
+
+      setPreviewMedia({
+        type: "video",
+        blob,
+        base64,
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+      });
+
+      videoChunksRef.current = [];
+      setIsRecordingVideo(false);
+      closeCamera();
+    };
+
+    recorder.start();
+    setMediaRecorder(recorder);
+    setIsRecordingVideo(true);
+  };
+
+  const stopVideoRecording = () => {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+    }
+  };
+
+  const handleFileUpload = (files) => {
+    const newAttachments = Array.from(files).map((file) => {
+      let type = "FILE";
+      if (file.type.startsWith("image/")) type = "IMAGE";
+      else if (file.type.startsWith("video/")) type = "VIDEO";
+      else if (file.type.startsWith("audio/")) type = "AUDIO";
+      return {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: file.size,
+        attachmentType: type,
+        file: file, // <-- This is critical for handleSubmit to work!
+      };
+    });
+    setAttachments((prev) => [...prev, ...newAttachments]);
+    setShowAttachmentMenu(false);
+  };
+
+  const triggerFileInput = (accept) => {
+    fileInputRef.current.accept = accept;
+    fileInputRef.current.click();
   };
 
   const handleLocation = () => {
@@ -230,67 +233,187 @@ const ThreadComposer = ({
         (pos) => {
           const { latitude, longitude } = pos.coords;
           const url = `https://www.google.com/maps?q=${latitude},${longitude}`;
-          const loc = {
-            id: null,
-            fileName: "My Location",
-            fileType: "location/geo",
-            fileSize: 0,
-            attachmentType: "LOCATION",
-            fileUrl: url,
-          };
-          setAttachments((prev) => [...prev, loc]);
-          setContent((prev) => prev || "📍 Location shared");
+          setContent("📍 Shared location");
+          setAttachments((prev) => [
+            ...prev,
+            {
+              fileName: "location.json",
+              fileType: "application/json",
+              fileSize: 0,
+              attachmentType: "LOCATION",
+              locationUrl: url,
+            },
+          ]);
+          setShowAttachmentMenu(false);
         },
-        () => setError("Location access denied.")
+        () => setError("Location access denied")
       );
     }
-    setAttachmentMenu(false);
   };
 
   const handleEventSubmit = (e) => {
     e.preventDefault();
-    const event = {
-      id: null,
-      fileName: eventData.title,
-      fileType: "text/calendar",
-      fileSize: 0,
-      attachmentType: "EVENT",
-      fileUrl: "",
+    if (!eventForm.title || !eventForm.datetime) return;
+    const eventData = {
+      title: eventForm.title,
+      datetime: eventForm.datetime,
     };
-    setAttachments((prev) => [...prev, event]);
-    setContent(`📅 ${eventData.title} - ${new Date(eventData.date).toLocaleString()}`);
-    setEventModal(false);
-    setEventData({ title: "", date: "" });
+    setContent(`📅 ${eventForm.title} @ ${new Date(eventForm.datetime).toLocaleString()}`);
+    setAttachments((prev) => [
+      ...prev,
+      {
+        fileName: "event.json",
+        fileType: "application/json",
+        fileSize: JSON.stringify(eventData).length,
+        attachmentType: "EVENT",
+        eventData,
+      },
+    ]);
+    setEventForm({ open: false, title: "", datetime: "" });
   };
 
-  const handleSubmit = (e) => {
+  const startVoiceRecording = async () => {
+    if (isRecordingVoice) {
+      voiceRecorderRef.current?.stop();
+      return;
+    }
+
+    try {
+      const selectedMic = localStorage.getItem('selectedMic');
+      const audioConstraints = selectedMic ? { deviceId: { exact: selectedMic } } : true;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+      voiceStreamRef.current = stream;
+      voiceChunks.current = [];
+      const recorder = new MediaRecorder(stream);
+      voiceRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) voiceChunks.current.push(e.data);
+      };
+      recorder.onstop = async () => {
+        if (audioTimerRef.current) {
+          clearInterval(audioTimerRef.current);
+          audioTimerRef.current = null;
+        }
+        setAudioRecordingTime(0);
+
+        const blob = new Blob(voiceChunks.current, { type: "audio/webm" });
+        const file = new File([blob], `voice-${Date.now()}.webm`, { type: "audio/webm" });
+
+        // Convert to Base64
+        const base64 = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.readAsDataURL(blob);
+        });
+
+        setPreviewMedia({
+          type: "audio",
+          blob,
+          base64,
+          fileName: file.name,
+          fileType: file.type,
+          fileSize: file.size,
+        });
+
+        setIsRecordingVoice(false);
+        setMicError(false);
+
+        // Stop the stream
+        if (voiceStreamRef.current) {
+          voiceStreamRef.current.getTracks().forEach((t) => t.stop());
+          voiceStreamRef.current = null;
+        }
+      };
+
+      // Start timer
+      setAudioRecordingTime(0);
+      if (audioTimerRef.current) clearInterval(audioTimerRef.current);
+      const startTime = Date.now();
+      audioTimerRef.current = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - startTime) / 1000);
+        setAudioRecordingTime(elapsed);
+        if (elapsed >= 30) {
+          voiceRecorderRef.current?.stop();
+        }
+      }, 1000);
+
+      recorder.start();
+      setIsRecordingVoice(true);
+      setMicError(false);
+    } catch (err) {
+      console.error("Mic error:", err);
+      setMicError(true);
+      setError("Microphone access denied");
+    }
+  };
+
+  const removeAttachment = (index) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!content.trim() && attachments.length === 0) return;
 
     let messageType = "TEXT";
     if (attachments.length > 0) {
-      const first = attachments[0];
-      if (first.attachmentType === "IMAGE") messageType = "IMAGE";
-      else if (first.attachmentType === "VIDEO") messageType = "VIDEO";
-      else if (first.attachmentType === "AUDIO") messageType = "AUDIO";
-      else if (first.attachmentType === "LOCATION") messageType = "LOCATION";
-      else if (first.attachmentType === "EVENT") messageType = "EVENT";
-      else messageType = "FILE";
+      messageType = attachments[0].attachmentType;
     }
 
-    const newThread = {
-      title: content.substring(0, 50) + (content.length > 50 ? "..." : ""),
-      content,
-      createdBy: user?.email || "anonymous@example.com",
+    const attachmentPromises = attachments.map(async (att) => {
+      if (att.file) {
+        // For file input uploads
+        const base64 = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(",")[1]);
+          reader.readAsDataURL(att.file);
+        });
+        return {
+          fileName: att.fileName,
+          fileType: att.fileType,
+          fileSize: att.fileSize,
+          attachmentType: att.attachmentType,
+          fileData: base64,
+        };
+      } else if (att.attachmentType === "LOCATION") {
+        return {
+          fileName: "location.json",
+          fileType: "application/json",
+          fileSize: 0,
+          attachmentType: "LOCATION",
+          fileData: btoa(JSON.stringify({ url: att.locationUrl })),
+        };
+      } else if (att.attachmentType === "EVENT") {
+        return {
+          fileName: "event.json",
+          fileType: "application/json",
+          fileSize: JSON.stringify(att.eventData).length,
+          attachmentType: "EVENT",
+          fileData: btoa(JSON.stringify(att.eventData)),
+        };
+      }
+      // For camera captures (already have fileData)
+      return att;
+    });
+
+    const resolvedAttachments = await Promise.all(attachmentPromises);
+
+    // Use username as email (since we're transitioning to email-based system)
+    const userEmail = username || "anonymous@jws.com";
+    
+    const payload = {
+      content: content.trim() || " ",
+      createdBy: userEmail,
       messageType,
-      attachments: [...attachments],
+      attachments: resolvedAttachments,
     };
 
-    onThreadCreated?.(newThread); // Only call once
-
+    onThreadCreated(payload);
     setContent("");
     setAttachments([]);
     setError("");
+    setShowAttachmentMenu(false);
   };
 
   const handleInputChange = (e) => {
@@ -307,257 +430,312 @@ const ThreadComposer = ({
     }
   };
 
-  const handleFileInput = (e) => {
-    const files = Array.from(e.target.files);
-    if (files.length > 0) handleFileUpload(files);
-    setAttachmentMenu(false);
-  };
-
-  const removeAttachment = (index) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const renderAttachmentPreview = (att, i) => {
-    const icons = {
-      IMAGE: <ImageIcon size={16} className="text-blue-500" />,
-      VIDEO: <VideoIcon size={16} className="text-red-500" />,
-      AUDIO: <Mic size={16} className="text-purple-500" />,
-      LOCATION: <MapPin size={16} className="text-green-500" />,
-      EVENT: <Calendar size={16} className="text-indigo-500" />,
-      FILE: <FileText size={16} className="text-gray-500" />,
-    };
-    return (
-      <div key={i} className="relative group bg-gray-100 rounded-lg p-2 border border-gray-200">
-        <div className="flex items-center gap-2">
-          {icons[att.attachmentType] || icons.FILE}
-          <span className="text-sm truncate max-w-[120px]">{att.fileName}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => removeAttachment(i)}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100"
-        >
-          <X size={12} />
-        </button>
-      </div>
-    );
-  };
-
   return (
-    <div className="w-full max-w-4xl mx-auto px-4">
-      {/* Camera Modal */}
-      {isCapturing && (
-        <div className="fixed inset-0 bg-black flex items-center justify-center z-50 p-4">
-          <div className="bg-black rounded-2xl w-full max-w-2xl overflow-hidden relative">
-            {(isRecording || isRecordingVoice) && (
-              <div className="absolute top-4 left-4 z-10 bg-red-600 text-white px-3 py-1 rounded-full flex items-center gap-2">
-                <Circle size={12} className="fill-current animate-pulse" />
-                <span className="text-sm font-medium">{formatTime(recordingTime)}</span>
-              </div>
-            )}
-            <div className="relative">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted={!isRecording}
-                className="w-full h-auto max-h-[70vh] object-contain bg-black"
-              />
+    <div className="w-full relative">
+      {error && (
+        <div className="flex items-center gap-1 text-red-500 text-sm mb-2 px-2">
+          <AlertCircle size={14} />
+          {error}
+        </div>
+      )}
+
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-2">
+          {attachments.map((att, i) => (
+            <div key={i} className="relative bg-gray-100 rounded p-2 text-sm">
+              {att.attachmentType === "IMAGE" && "📷 Image"}
+              {att.attachmentType === "VIDEO" && "🎥 Video"}
+              {att.attachmentType === "AUDIO" && "🎤 Voice"}
+              {att.attachmentType === "LOCATION" && "📍 Location"}
+              {att.attachmentType === "EVENT" && `📅 ${att.eventData?.title || "Event"}`}
+              {att.attachmentType === "FILE" && `📄 ${att.fileName}`}
               <button
-                onClick={stopWebcamCapture}
-                className="absolute top-4 right-4 bg-red-500 text-white p-2 rounded-full z-10 hover:bg-red-600"
+                onClick={() => removeAttachment(i)}
+                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-5 h-5 flex items-center justify-center"
               >
-                <X size={20} />
+                <X size={12} />
               </button>
-              <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-4">
-                {!isRecording && !isRecordingVoice && (
-                  <button
-                    onClick={takePhoto}
-                    className="w-16 h-16 bg-white rounded-full flex items-center justify-center hover:bg-gray-200 border-2 border-gray-300"
-                    title="Take Photo"
-                  >
-                    <div className="w-14 h-14 bg-white border-2 border-gray-400 rounded-full"></div>
-                  </button>
-                )}
-                <button
-                  onClick={toggleVideoRecording}
-                  className={`w-16 h-16 rounded-full flex items-center justify-center transition ${
-                    isRecording ? "bg-red-500 hover:bg-red-600 animate-pulse" : "bg-red-500 hover:bg-red-600"
-                  }`}
-                  title={isRecording ? "Stop Recording" : "Start Recording"}
-                >
-                  {isRecording ? <div className="w-6 h-6 bg-white rounded"></div> : <Video size={24} className="text-white" />}
-                </button>
-              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Audio Recording Indicator */}
+      {isRecordingVoice && (
+        <div className="flex justify-center items-center gap-3 bg-red-100 border border-red-400 rounded-lg p-3 mb-3">
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+            <span className="text-sm font-medium text-red-600">Recording Audio...</span>
+          </div>
+          <div className="text-lg font-mono text-red-600 bg-red-200 px-2 py-1 rounded">
+            00:{String(audioRecordingTime % 60).padStart(2, "0")}
+          </div>
+          <button
+            onClick={() => voiceRecorderRef.current?.stop()}
+            className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 flex items-center gap-1"
+          >
+            <StopCircle size={16} />
+            Stop
+          </button>
+        </div>
+      )}
+
+      {/* Preview Media Modal */}
+      {previewMedia && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-4 w-full max-w-md relative max-h-[80vh] overflow-auto">
+            
+            <h3 className="text-center font-medium mb-3">
+              Preview {previewMedia.type.toUpperCase()}
+            </h3>
+            {previewMedia.type === "image" && (
+              <img
+                src={URL.createObjectURL(previewMedia.blob)}
+                alt="Preview"
+                className="w-full mb-4 rounded object-cover"
+              />
+            )}
+            {previewMedia.type === "audio" && (
+              <audio controls className="w-full mb-4">
+                <source
+                  src={URL.createObjectURL(previewMedia.blob)}
+                  type={previewMedia.fileType}
+                />
+                Your browser does not support the audio element.
+              </audio>
+            )}
+            {previewMedia.type === "video" && (
+              <video controls className="w-full mb-4 rounded" autoPlay muted>
+                <source
+                  src={URL.createObjectURL(previewMedia.blob)}
+                  type={previewMedia.fileType}
+                />
+                Your browser does not support the video element.
+              </video>
+            )}
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  setAttachments((prev) => [
+                    ...prev,
+                    {
+                      fileName: previewMedia.fileName,
+                      fileType: previewMedia.fileType,
+                      fileSize: previewMedia.fileSize,
+                      attachmentType: previewMedia.type.toUpperCase(),
+                      fileData: previewMedia.base64,
+                    },
+                  ]);
+                  setPreviewMedia(null);
+                }}
+                className="flex-1 bg-green-500 text-white py-2 rounded hover:bg-green-600"
+              >
+                Confirm
+              </button>
+              <button
+                onClick={() => setPreviewMedia(null)}
+                className="flex-1 bg-gray-300 py-2 rounded hover:bg-gray-400"
+              >
+                Cancel
+              </button>
             </div>
           </div>
-          <canvas ref={canvasRef} className="hidden" />
         </div>
       )}
 
-      {/* Attachments */}
-      {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-3">{attachments.map(renderAttachmentPreview)}</div>
-      )}
-
-      {/* Composer */}
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 bg-white rounded-2xl border border-gray-300 px-3 py-2">
-        <button
-          type="button"
-          onClick={handleCameraClick}
-          className="p-2 text-gray-500 hover:text-blue-600 rounded-full hover:bg-gray-100"
-          disabled={uploading}
-          title="Camera"
-        >
-          <Camera size={20} />
-        </button>
-        {/* 🔊 MIC BUTTON OUTSIDE ATTACHMENT MENU */}
-        <div className="flex items-center space-x-3">
-  {/* Timer shown only while recording */}
-  {isRecordingVoice && (
-    <div className="flex items-center bg-[#E6F4EA] text-gray-800 px-3 py-1 rounded-full shadow-sm border border-green-100 transition-all duration-300">
-      <span className="text-sm font-mono">{recordingTime || "00:00"}</span>
-      <div className="flex items-end ml-2 space-x-1">
-        <span className="w-1 h-2 bg-green-500 rounded-sm animate-[wave_0.4s_ease-in-out_infinite]" />
-        <span className="w-1 h-3 bg-green-500 rounded-sm animate-[wave_0.5s_ease-in-out_infinite_0.1s]" />
-        <span className="w-1 h-4 bg-green-500 rounded-sm animate-[wave_0.45s_ease-in-out_infinite_0.2s]" />
-        <span className="w-1 h-3 bg-green-500 rounded-sm animate-[wave_0.55s_ease-in-out_infinite_0.3s]" />
-        <span className="w-1 h-2 bg-green-500 rounded-sm animate-[wave_0.4s_ease-in-out_infinite_0.4s]" />
-      </div>
-    </div>
-  )}
-
-  <button
-    type="button"
-    onClick={handleVoiceRecording}
-    className={`flex items-center justify-center w-12 h-12 rounded-full transition-all duration-300 shadow-sm
-      ${isRecordingVoice
-        ? "bg-green-500 text-white shadow-green-300 scale-110"
-        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    title={isRecordingVoice ? "Stop Recording" : "Record Voice"}
-  >
-    {isRecordingVoice ? (
-      <StopCircle size={22} className="transition-transform duration-200" />
-    ) : (
-      <Mic size={22} className="transition-transform duration-200" />
-    )}
-  </button>
-</div>
-
-        <div className="relative" ref={attachmentMenuRef}>
-          <button
-            type="button"
-            onClick={() => setAttachmentMenu(!attachmentMenu)}
-            className="p-2 text-gray-500 hover:text-blue-600 rounded-full hover:bg-gray-100"
-            disabled={uploading}
-          >
-            <Paperclip size={20} />
-          </button>
-          {attachmentMenu && (
-            <div className="absolute bottom-12 left-0 bg-white shadow-lg rounded-lg w-48 z-40 border animate-fadeIn">
-              <ul className="py-1 text-sm text-gray-700">
-                <li className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                  <ImageIcon size={16} />
-                  <label className="cursor-pointer w-full">
-                    Image
-                    <input type="file" accept="image/*" onChange={handleFileInput} className="hidden" multiple />
-                  </label>
-                </li>
-                <li className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                  <VideoIcon size={16} />
-                  <label className="cursor-pointer w-full">
-                    Video
-                    <input type="file" accept="video/*" onChange={handleFileInput} className="hidden" />
-                  </label>
-                </li>
-                <li className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                  <FileText size={16} />
-                  <label className="cursor-pointer w-full">
-                    Document
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.txt,.xlsx,.pptx"
-                      onChange={handleFileInput}
-                      className="hidden"
-                    />
-                  </label>
-                </li>
-                <li onClick={handleLocation} className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer">
-                  <MapPin size={16} />
-                  Location
-                </li>
-                <li
-                  onClick={() => {
-                    setEventModal(true);
-                    setAttachmentMenu(false);
-                  }}
-                  className="flex items-center gap-2 px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                >
-                  <Calendar size={16} />
-                  Event
-                </li>
-              </ul>
-            </div>
-          )}
-        </div>
-        <textarea
-          ref={textareaRef}
-          value={content}
-          onChange={handleInputChange}
-          onKeyDown={handleKeyDown}
-          placeholder="Type a message..."
-          className="flex-1 bg-transparent border-none outline-none resize-none max-h-32 text-sm py-2 px-1"
-          rows={1}
-          disabled={uploading}
-        />
-        <button
-          type="submit"
-          disabled={(!content.trim() && attachments.length === 0) || uploading}
-          className={`p-2 rounded-full transition ${
-            (content.trim() || attachments.length > 0) && !uploading
-              ? "bg-green-500 text-white hover:bg-green-600"
-              : "bg-gray-300 text-gray-500 cursor-not-allowed"
-          }`}
-        >
-          <Send size={18} />
-        </button>
-      </form>
-
-      {/* Event Modal */}
-      {eventModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-lg w-96 p-4 relative">
-            <button onClick={() => setEventModal(false)} className="absolute top-2 right-2 text-gray-500 hover:text-red-500">
-              <X size={18} />
+      {/* Camera Modal */}
+      {cameraModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-4 w-full max-w-md relative">
+            <button
+              onClick={closeCamera}
+              className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center"
+            >
+              <X size={14} />
             </button>
-            <h2 className="text-lg font-semibold mb-3">Create Event</h2>
-            <form onSubmit={handleEventSubmit} className="space-y-3">
+            <h3 className="text-center font-medium mb-3">Capture Media</h3>
+            <video
+              ref={videoRef}
+              autoPlay
+              muted
+              playsInline
+              className="w-full rounded border border-gray-300 bg-black"
+            />
+            <div className="flex justify-center gap-3 mt-4">
+              {!isRecordingVideo ? (
+                <>
+                  <button
+                    onClick={takePhoto}
+                    className="flex items-center gap-1 px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600"
+                  >
+                    <ImageIconOutline size={16} /> Photo
+                  </button>
+                  <button
+                    onClick={startVideoRecording}
+                    className="flex items-center gap-1 px-3 py-2 bg-green-500 text-white rounded hover:bg-green-600"
+                  >
+                    <VideoIcon size={16} /> Video (30s)
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <div className="text-white text-lg font-mono bg-red-500 px-3 py-1 rounded">
+                    {String(Math.floor(recordingTime / 60)).padStart(2, "0")}:
+                    {String(recordingTime % 60).padStart(2, "0")}
+                  </div>
+                  <button
+                    onClick={stopVideoRecording}
+                    className="flex items-center gap-1 px-4 py-2 bg-red-500 text-white rounded"
+                  >
+                    <StopCircle size={16} /> Stop Recording
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Event Form Modal */}
+      {eventForm.open && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-4 w-full max-w-sm">
+            <h3 className="font-medium mb-3">Create Event</h3>
+            <form onSubmit={handleEventSubmit}>
               <input
                 type="text"
-                placeholder="Event Title"
-                value={eventData.title}
-                onChange={(e) => setEventData({ ...eventData, title: e.target.value })}
-                className="w-full border rounded-md p-2 text-sm"
+                placeholder="Event title"
+                value={eventForm.title}
+                onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })}
+                className="w-full p-2 border rounded mb-3 text-sm"
                 required
               />
               <input
                 type="datetime-local"
-                value={eventData.date}
-                onChange={(e) => setEventData({ ...eventData, date: e.target.value })}
-                className="w-full border rounded-md p-2 text-sm"
+                value={eventForm.datetime}
+                onChange={(e) => setEventForm({ ...eventForm, datetime: e.target.value })}
+                className="w-full p-2 border rounded mb-3 text-sm"
                 required
               />
-              <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-md text-sm">
-                Add Event
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 bg-blue-500 text-white py-2 rounded hover:bg-blue-600"
+                >
+                  Add Event
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEventForm({ open: false, title: "", datetime: "" })}
+                  className="flex-1 bg-gray-300 py-2 rounded"
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           </div>
         </div>
       )}
 
-      {error && <p className="text-red-500 text-xs mt-1 px-2">{error}</p>}
-      {uploading && <p className="text-blue-500 text-xs mt-1 px-2">Uploading...</p>}
+      {/* Main Composer */}
+      <form onSubmit={handleSubmit} className="flex items-center gap-2 bg-white border rounded-full p-2">
+        <button
+          type="button"
+          onClick={openCamera}
+          className="p-2 text-gray-500 hover:text-green-600"
+        >
+          <Camera size={20} />
+        </button>
+
+        <button
+          type="button"
+          onClick={startVoiceRecording}
+          className={`p-2 rounded-full ${isRecordingVoice ? "bg-red-500 text-white" : "text-gray-500"}`}
+          disabled={micError}
+        >
+          {isRecordingVoice ? <StopCircle size={20} /> : <Mic size={20} />}
+        </button>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
+            className="p-2 text-gray-500 hover:text-blue-600"
+          >
+            <Paperclip size={20} />
+          </button>
+
+          {showAttachmentMenu && (
+            <div className="absolute bottom-full mb-2 left-0 bg-white border rounded shadow-lg p-2 flex flex-col gap-1 z-10 min-w-[160px]">
+              <button
+                type="button"
+                onClick={() => triggerFileInput("image/*")}
+                className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded text-sm"
+              >
+                <ImageIcon size={16} /> Image
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerFileInput("video/*")}
+                className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded text-sm"
+              >
+                <VideoIcon size={16} /> Video
+              </button>
+              <button
+                type="button"
+                onClick={() => triggerFileInput(".pdf,.doc,.docx,.txt,.xls,.xlsx,.ppt,.pptx")}
+                className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded text-sm"
+              >
+                <FileText size={16} /> Document
+              </button>
+              <button
+                type="button"
+                onClick={handleLocation}
+                className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded text-sm"
+              >
+                <MapPin size={16} /> Location
+              </button>
+              <button
+                type="button"
+                onClick={() => setEventForm({ open: true, title: "", datetime: "" })}
+                className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded text-sm"
+              >
+                <Calendar size={16} /> Event
+              </button>
+            </div>
+          )}
+        </div>
+
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={(e) => handleFileUpload(e.target.files)}
+          className="hidden"
+          multiple
+        />
+
+        <textarea
+          value={content}
+          onChange={handleInputChange}
+          onKeyDown={handleKeyDown}
+          placeholder="Type a message..."
+          className="flex-1 bg-transparent border-none outline-none resize-none max-h-24 text-sm py-1 px-2"
+          rows={1}
+        />
+
+        <button
+          type="submit"
+          disabled={!content.trim() && attachments.length === 0}
+          className={`p-2 rounded-full ${
+            content.trim() || attachments.length > 0
+              ? "bg-green-500 text-white"
+              : "text-gray-400 cursor-not-allowed"
+          }`}
+          onClick={() => onRetry && onRetry(thread)}
+        >
+          <Send size={18} />
+        </button>
+      </form>
     </div>
   );
 };

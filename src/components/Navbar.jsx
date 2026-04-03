@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { getDashboardPath, getRoleDisplayName } from './utils/roleUtils';
-import logo from '../assets/Qsutra_RMS_White_Logo_Small.png';
+import logo from '../assets/QsutraMXLOGOMainWhite.png';
 import logoUrl from '../assets/RenewsysLogo.png';
 import LandingPage1 from '../pages/LandingPage1'; // Import your component here
 import NotificationControl from './NotificationControl';
@@ -111,7 +111,7 @@ const Navbar = ({ user, onLogout, children }) => {
             >
               {user?.id ? (
                 <img
-                  src={`https://qsutrarmsclm.hub.swajyot.co.in:8441/api/users/${user.id}/profile-photo`}
+                  src={`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${user.id}/profile-photo`}
                   alt="User Avatar"
                   className="w-10 h-10 object-cover"
                   onError={e => { e.target.onerror = null; e.target.style.display = 'none'; }}
@@ -127,14 +127,14 @@ const Navbar = ({ user, onLogout, children }) => {
               )}
             </div>
             <div className="flex flex-col text-white mr-4 cursor-pointer" onClick={() => setProfileOpen(v => !v)}>
-              <p className="text-white font-medium">
-                {/* Remove prefix like Mr., Mrs., etc. from user name */}
-                {(user?.name || 'Unknown User').replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Miss|Shri|Smt)\s+/i, '')}
-              </p>
-              <span className="text-xs text-white">
-                {getRoleDisplayName(user?.role)}
-              </span>
-            </div>
+  <p className="text-white font-medium">
+    {/* Remove prefix like Mr., Mrs., etc. from user name */}
+    {(user?.name || 'Unknown User').replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Miss|Shri|Smt)\s+/i, '')}
+  </p>
+  <span className="text-xs text-white">
+    {user?.role === 'SITE_SUPERVISOR' ? 'Site-1 Supervisor' : getRoleDisplayName(user?.role)}
+  </span>
+</div>
 
             {/* Profile dropdown */}
             {profileOpen && (
@@ -170,21 +170,21 @@ const Navbar = ({ user, onLogout, children }) => {
             )}
             
             {/* Calendar Button */}
-            <button
-              onClick={() => navigate('/calendar')}
-              className="bg-green-600 hover:bg-green-700 text-white text-sm py-1 px-3 rounded mr-2"
-            >
-              <span className="flex items-center gap-1">
-                <svg
-                  className="w-5 h-5"
-                  fill="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
-                </svg>
-                Calendar
-              </span>
-            </button>
+  <button
+  onClick={() => navigate('/calendar')}
+  className="bg-green-600 hover:bg-green-700 text-white text-sm py-1 px-3 rounded mr-2"
+>
+  <span className="flex items-center gap-1">
+    <svg
+      className="w-5 h-5"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/>
+    </svg>
+    {user?.role === 'SITE_SUPERVISOR' ? 'Jobs Scheduler' : 'My Jobs'}
+  </span>
+</button>
             
             {/* Logout Button */}
             <button

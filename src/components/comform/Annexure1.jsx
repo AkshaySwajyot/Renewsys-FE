@@ -73,7 +73,7 @@ const lineChartData = [...data]
   const fetchData = async () => {
     try {
       setLoading(true);
-      const url = "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/ttf/json-data/merged-all-dates";
+      const url = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/ttf/json-data/merged-all-dates";
       const res = await axios.get(url);
 
       const mapped = res.data.data.map((item) => {

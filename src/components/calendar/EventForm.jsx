@@ -231,7 +231,7 @@ export default function EventForm({ event, onClose, onSave }) {
               </div>
               <div>
                 <h3 className="text-xl font-bold">
-                  {event?.id ? 'Edit Event' : 'Create New Event'}
+                  {event?.id ? 'Edit Event' : 'Schedule New Job'}
                 </h3>
                 <p className="text-blue-100 text-sm">
                   {watchedTitle || 'Untitled Event'} • {getCategoryIcon(watchedCategory)} {watchedCategory}

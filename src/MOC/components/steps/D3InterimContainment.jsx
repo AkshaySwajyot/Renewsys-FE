@@ -17,7 +17,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D3InterimContainment({ eventId = null, updateParent }) {
-  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8441/api/public/json-data";
+  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data";
   const LOCAL_STORAGE_KEY = eventId ? `d3-event-${eventId}` : "d3-new-event";
 
   const [formData, setFormData] = useState({

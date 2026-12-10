@@ -3,7 +3,7 @@ import axios from 'axios';
 
 // Axios instance configuration
 const api = axios.create({
-  baseURL: 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api',
+  baseURL: 'http://localhost:8086/api',
   headers: {
     'Content-Type': 'application/json'
   }
@@ -120,9 +120,9 @@ export const userAPI = {
   deleteProfilePhoto: (userId) => api.delete(`/users/${userId}/profile-photo`),
   
   // Helper methods to get URLs for display
-  getSignatureUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userId}/signature`,
+  getSignatureUrl: (userId) => `http://localhost:8086/api/users/${userId}/signature`,
   
-  getProfilePhotoUrl: (userId) => `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userId}/profile-photo`,
+  getProfilePhotoUrl: (userId) => `http://localhost:8086/api/users/${userId}/profile-photo`,
   
   // Utility method to validate user data before sending
   validateUserData: (userData, isEdit = false) => {

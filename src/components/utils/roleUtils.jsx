@@ -264,6 +264,10 @@ if (normalizedRole === 'QUALITY_ANALYST' || normalizedRole === 'PRODUCTION_SUPER
     return '/master';
   }
 
+  if (normalizedRole === 'INITIATOR' || normalizedRole === 'HOD') {
+    return '/dashboard/renewsys';
+  }
+
   // Department-specific dashboards (case-insensitive match)
   if (normalizedDept?.includes('IN-PROCESS') || normalizedDept === 'IP')
 {
@@ -326,8 +330,7 @@ export const LOGIN_ROLE_OPTIONS = [
   // { value: 'avp', label: 'Quality HOD', role: 'QUALITY_HOD' },
   { value: 'master', label: 'PPC Master', role: 'MASTER' },
   // { value: 'manager', label: 'Manager', role: 'MANAGER' },
-  // { value: 'admin', label: 'Admin', role: 'ADMIN' },
-  // { value: 'user', label: 'User', role: 'USER' },
+  { value: 'admin', label: 'Admin', role: 'ADMIN' },
   { value: 'initiator', label: 'Initiator', role: 'INITIATOR' },
   { value: 'hod', label: 'HOD', role: 'HOD' },
   // { value: 'head_ops', label: 'Head Operations', role: 'HEAD_OPERATIONS' },
@@ -346,6 +349,122 @@ export const LOGIN_ROLE_OPTIONS = [
 
   
 ];
+
+/**
+ * Default credentials for autofill on login role selection
+ */
+export const ROLE_AUTOFILL_CREDENTIALS = {
+  'master': { username: 'master', password: '1234567' },
+  'admin': { username: 'admin', password: 'admin123' },
+  'site-supervisor': { username: 'Abhishek@system.com', password: 'user123' },
+  'be1': { username: 'Vikram@system.com', password: 'user123' },
+  'be2': { username: 'Sham@system.com', password: 'user123' },
+  'be6': { username: 'Dharma@system.com', password: 'user123' },
+  'quality-analyst': { username: 'quality.analyst@system', password: 'user123' },
+  'production-supervisor': { username: 'production.supervisor@system', password: 'user123' },
+  'initiator': { username: 'ip.initiator', password: 'user123' },
+  'hod': { username: 'ip.hod', password: 'user123' },
+  'ip.initiator': { username: 'ip.initiator', password: 'user123' },
+  'ip.initiotor': { username: 'ip.initiator', password: 'user123' },
+  'ip.hod': { username: 'ip.hod', password: 'user123' },
+};
+
+/**
+ * Bidirectional aliases mapping backend roles, labels, and aliases
+ * directly to the login dropdown option value (e.g. 'be1', 'site-supervisor', 'be2')
+ */
+export const ROLE_CANONICAL_KEYS = {
+  // BE1 mappings
+  'be1': 'be1',
+  'be-1': 'be1',
+  'be1-operator': 'be1',
+  'operator_poe': 'be1',
+  'operator-poe': 'be1',
+  'operator poe': 'be1',
+
+  // BE2 mappings
+  'be2': 'be2',
+  'be-2': 'be2',
+  'be2-operator': 'be2',
+  'operator_epe': 'be2',
+  'operator-epe': 'be2',
+  'operator epe': 'be2',
+
+  // BE6 mappings
+  'be6': 'be6',
+  'be-6': 'be6',
+  'be6-operator': 'be6',
+  'operator_be': 'be6',
+  'operator-be': 'be6',
+  'operator be': 'be6',
+
+  // Site Supervisor mappings
+  'site-supervisor': 'site-supervisor',
+  'site_supervisor': 'site-supervisor',
+  'sitesupervisor': 'site-supervisor',
+  'site supervisor': 'site-supervisor',
+
+  // Quality Analyst mappings
+  'quality-analyst': 'quality-analyst',
+  'quality_analyst': 'quality-analyst',
+  'quality analyst': 'quality-analyst',
+  'qualityanalyst': 'quality-analyst',
+  'qa': 'quality-analyst',
+
+  // Production Supervisor mappings
+  'production-supervisor': 'production-supervisor',
+  'production_supervisor': 'production-supervisor',
+  'production supervisor': 'production-supervisor',
+  'productionsupervisor': 'production-supervisor',
+
+  // Master mappings
+  'master': 'master',
+  'ppc-master': 'master',
+  'shift_engineer': 'master',
+  'shift-engineer': 'master',
+
+  // Admin mappings
+  'admin': 'admin',
+  'administrator': 'admin',
+
+  // Initiator mappings
+  'initiator': 'initiator',
+  'ip.initiator': 'initiator',
+  'ip.initiotor': 'initiator',
+  'ip-initiator': 'initiator',
+  'ip-initiotor': 'initiator',
+
+  // HOD mappings
+  'hod': 'hod',
+  'ip.hod': 'hod',
+  'ip-hod': 'hod',
+  'plant_hod': 'hod',
+  'plant-hod': 'hod',
+};
+
+/**
+ * Returns canonical key matching the login dropdown option value (e.g. 'be1', 'site-supervisor', 'be2')
+ */
+export const getCanonicalRoleKey = (role) => {
+  if (!role) return '';
+  const clean = String(role).trim().toLowerCase();
+  const normalized = clean.replace(/[\s_]+/g, '-');
+
+  if (ROLE_CANONICAL_KEYS[clean]) return ROLE_CANONICAL_KEYS[clean];
+  if (ROLE_CANONICAL_KEYS[normalized]) return ROLE_CANONICAL_KEYS[normalized];
+
+  const matched = LOGIN_ROLE_OPTIONS.find(
+    (opt) =>
+      opt.value.toLowerCase() === clean ||
+      opt.value.toLowerCase() === normalized ||
+      opt.role.toLowerCase() === clean ||
+      opt.role.toLowerCase() === normalized ||
+      opt.label.toLowerCase() === clean
+  );
+  if (matched) return matched.value;
+
+  return normalized;
+};
 
 /**
  * Check if user has permission to access certain features

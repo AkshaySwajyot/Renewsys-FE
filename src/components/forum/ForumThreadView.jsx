@@ -21,11 +21,13 @@ import {
   Clock,
   Pin,
   Mail,
-  Settings
+  Settings,
+  Palette,
+  Check
 } from "lucide-react";
 import ThreadCard from "./ThreadCard";
 import ThreadComposer from "./ThreadComposer";
-import { fetchGroupThreads, createForumPost, sendCallNotification, checkActiveCalls } from "../../components/forum/Api/forumapi";
+import { fetchGroupThreads, createForumPost, sendCallNotification, checkActiveCalls, deleteForumPost } from "../../components/forum/Api/forumapi";
 import { useSFU } from "./useSFU";
 import VideoCallModal from "./VideoCallModal";
 import AudioCallModal from "./AudioCallModal";
@@ -36,8 +38,86 @@ const activeForumInstances = new Map();
 // Optimized user cache
 const userCache = new Map();
 // Import message send sound (you'll need to add this sound file to your project)
-// Place a sound file in your public folder: public/sounds/message-send.mp3
+// Chat Wallpaper Themes (ported from mobile application)
+const WALLPAPER_THEMES = [
+  {
+    id: 'classic',
+    label: 'Classic Light',
+    bgColor: '#efeae2',
+    textColor: '#1f2937',
+    badgeBg: 'rgba(255, 255, 255, 0.90)',
+    doodleColor: 'rgba(107, 98, 88, 0.12)',
+  },
+  {
+    id: 'dark',
+    label: 'Dark Mode',
+    bgColor: '#0b141a',
+    textColor: '#f9fafb',
+    badgeBg: 'rgba(30, 41, 59, 0.90)',
+    doodleColor: 'rgba(134, 150, 160, 0.10)',
+  },
+  {
+    id: 'teal',
+    label: 'Teal Green',
+    bgColor: '#09302a',
+    textColor: '#f9fafb',
+    badgeBg: 'rgba(15, 23, 42, 0.90)',
+    doodleColor: 'rgba(38, 215, 171, 0.12)',
+  },
+  {
+    id: 'ocean',
+    label: 'Ocean Blue',
+    bgColor: '#0d1f3c',
+    textColor: '#f9fafb',
+    badgeBg: 'rgba(15, 23, 42, 0.90)',
+    doodleColor: 'rgba(91, 155, 213, 0.12)',
+  },
+  {
+    id: 'blush',
+    label: 'Warm Blush',
+    bgColor: '#f5e6e0',
+    textColor: '#1f2937',
+    badgeBg: 'rgba(255, 255, 255, 0.90)',
+    doodleColor: 'rgba(192, 128, 112, 0.14)',
+  },
+  {
+    id: 'default',
+    label: 'Clean Slate',
+    bgColor: '#f8fafc',
+    textColor: '#1f2937',
+    badgeBg: 'rgba(255, 255, 255, 0.95)',
+    doodleColor: 'transparent',
+  },
+];
+
+const getMessageDayKey = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const formatDayLabel = (dateStr) => {
+  if (!dateStr) return '';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '';
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  if (getMessageDayKey(dateStr) === getMessageDayKey(today.toISOString())) return 'Today';
+  if (getMessageDayKey(dateStr) === getMessageDayKey(yesterday.toISOString())) return 'Yesterday';
+
+  return date.toLocaleDateString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric',
+  });
+};
+
 const messageSendSound = '/sounds/message-send.mp3';
+
 export default function ForumThreadView({
   groupId,
   groupName,
@@ -106,6 +186,108 @@ export default function ForumThreadView({
   const [selectedMic, setSelectedMic] = useState(() => localStorage.getItem('selectedMic') || '');
   const [selectedCamera, setSelectedCamera] = useState(() => localStorage.getItem('selectedCamera') || '');
   const [selectedSpeaker, setSelectedSpeaker] = useState(() => localStorage.getItem('selectedSpeaker') || '');
+
+  // 💬 Quoted Reply state
+  const [replyToPost, setReplyToPost] = useState(null);
+
+  // 🎨 Wallpaper theme state
+  const [wallpaperTheme, setWallpaperTheme] = useState(() => {
+    try {
+      return localStorage.getItem('forum_chat_wallpaper') || 'classic';
+    } catch {
+      return 'classic';
+    }
+  });
+  const [showWallpaperPicker, setShowWallpaperPicker] = useState(false);
+
+  // 🗑️ Local deleted message IDs ("Delete for me")
+  const [deletedMessageIds, setDeletedMessageIds] = useState(() => {
+    try {
+      const stored = localStorage.getItem('forum_deleted_posts');
+      return stored ? new Set(JSON.parse(stored)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+
+  // ⬇️ Scroll to bottom & floating action button state
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const chatScrollContainerRef = useRef(null);
+
+  // Quoted reply handlers
+  const handleReply = useCallback((post) => {
+    setReplyToPost(post);
+  }, []);
+
+  const handleCancelReply = useCallback(() => {
+    setReplyToPost(null);
+  }, []);
+
+  // Delete handlers
+  const handleDeleteForMe = useCallback((postId) => {
+    setDeletedMessageIds((prev) => {
+      const updated = new Set(prev);
+      updated.add(postId);
+      try {
+        localStorage.setItem('forum_deleted_posts', JSON.stringify(Array.from(updated)));
+      } catch (e) {
+        console.warn('Failed to save deleted message id', e);
+      }
+      return updated;
+    });
+  }, []);
+
+  const handleDeleteForEveryone = useCallback(async (postId) => {
+    try {
+      const requester = currentUser?.email || username;
+      await deleteForumPost(postId, requester);
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, content: "This message was deleted", isDeleted: true, attachments: [] }
+            : p
+        )
+      );
+      setFilteredPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, content: "This message was deleted", isDeleted: true, attachments: [] }
+            : p
+        )
+      );
+    } catch (err) {
+      console.error('Failed to delete post for everyone:', err);
+      alert('Failed to delete message: ' + (err.response?.data?.message || err.message));
+    }
+  }, [currentUser, username]);
+
+  // Wallpaper selector
+  const handleWallpaperSelect = useCallback((themeId) => {
+    setWallpaperTheme(themeId);
+    try {
+      localStorage.setItem('forum_chat_wallpaper', themeId);
+    } catch (e) {
+      console.warn('Failed to save chat wallpaper', e);
+    }
+    setShowWallpaperPicker(false);
+  }, []);
+
+  const handleChatScroll = (e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    const isScrolledUp = scrollHeight - scrollTop - clientHeight > 180;
+    setShowScrollBottom(isScrolledUp);
+  };
+
+  const scrollToBottom = useCallback(() => {
+    postsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  const currentThemeConfig = useMemo(() => {
+    return WALLPAPER_THEMES.find((t) => t.id === wallpaperTheme) || WALLPAPER_THEMES[0];
+  }, [wallpaperTheme]);
+
+  const visiblePosts = posts;
+  const visibleFilteredPosts = filteredPosts;
   const postsEndRef = useRef(null);
   const pollingRef = useRef(null);
   const lastPostCountRef = useRef(0);
@@ -201,7 +383,7 @@ const ensureGroupExists = async () => {
 
     console.log('📦 [FORUM] Creating/verifying 8D group:', requestBody);
 
-    const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/forum/8d/groups', {
+    const response = await fetch('http://localhost:8086/api/forum/8d/groups', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody)
@@ -1321,6 +1503,8 @@ console.log('🔍 [FORUM] handleNewPost debug:', {
     if (mountedRef.current) {
       setPosts(prev => [...prev, {
         ...res,
+        content: res?.content || newPostData.content,
+        replyTo: newPostData.replyTo,
         createdByProfileImage: user?.profileImage || "",
         createdByName: name,
         optimistic: true,
@@ -1781,30 +1965,7 @@ console.log('🔍 [FORUM] handleNewPost debug:', {
   };
   const isCallActive = callState === 'calling' || callState === 'connected';
   const canJoinCall = isCallActive && !isInCall && mediasoupConnected;
-  if (!isInDrawer) {
-    return (
-      <div className="p-6">
-        <h1>Group: {groupId}</h1>
-        <div className="space-y-4 mt-4">
-          {posts.map((post) => (
-            <ThreadCard
-              key={post.id}
-              thread={post}
-              currentUsername={username}
-              onRetry={retrySend}
-            />
-          ))}
-        </div>
-        <ThreadComposer
-          groupId={groupId}
-          onThreadCreated={handleNewPost}
-          onInputStart={handleTypingStart}
-          onInputEnd={handleTypingEnd}
-          username={currentUser?.email || username}
-        />
-      </div>
-    );
-  }
+
   return (
     <>
       <div className="flex flex-col h-full bg-white">
@@ -1874,6 +2035,16 @@ console.log('🔍 [FORUM] handleNewPost debug:', {
               </button>
             )} */}
          
+            {/* 🎨 Chat Wallpaper / Theme Button */}
+            <button
+              onClick={() => setShowWallpaperPicker(true)}
+              className={`p-2 text-white rounded-full hover:bg-white/20 transition-colors ${
+                showWallpaperPicker ? 'bg-blue-600' : ''
+              }`}
+              title="Chat Wallpaper & Theme"
+            >
+              <Palette size={18} />
+            </button>
             {/* 🔍 Search Button */}
             <button
               onClick={toggleSearch}
@@ -1982,75 +2153,172 @@ console.log('🔍 [FORUM] handleNewPost debug:', {
   </div>
 )}
             {/* Chat Messages */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50 chat-messages pb-16">
-              {loading ? (
-                <div className="text-center py-10 text-gray-500 flex flex-col items-center gap-2">
-                  <RefreshCw size={20} className="animate-spin" />
-                  Loading messages...
-                </div>
-              ) : error ? (
-                <div className="text-center py-10 text-red-500 flex flex-col items-center gap-2">
-                  <AlertCircle size={20} />
-                  {error}
-                  <button
-                    onClick={handleManualReconnect}
-                    className="px-3 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600 mt-2"
-                  >
-                    Retry Connection
-                  </button>
-                </div>
-              ) : isSearching ? (
-                filteredPosts.length === 0 ? (
-                  <div className="text-center py-10 text-gray-500">
-                    <Search size={32} className="mx-auto mb-2 text-gray-400" />
-                    <p>No messages found for "{searchQuery}"</p>
+            <div
+              ref={chatScrollContainerRef}
+              onScroll={handleChatScroll}
+              style={{ backgroundColor: currentThemeConfig.bgColor }}
+              className="relative flex-1 overflow-y-auto p-3 space-y-3 chat-messages pb-16 transition-colors duration-200"
+            >
+              {currentThemeConfig.doodleColor !== 'transparent' && (
+                <div
+                  className="pointer-events-none absolute inset-0 opacity-40 z-0"
+                  style={{
+                    backgroundImage: `radial-gradient(${currentThemeConfig.doodleColor} 1.2px, transparent 1.2px)`,
+                    backgroundSize: '24px 24px',
+                  }}
+                />
+              )}
+
+              <div className="relative z-10 space-y-3">
+                {loading ? (
+                  <div className="text-center py-10 text-gray-500 flex flex-col items-center gap-2">
+                    <RefreshCw size={20} className="animate-spin" />
+                    Loading messages...
+                  </div>
+                ) : error ? (
+                  <div className="text-center py-10 text-red-500 flex flex-col items-center gap-2">
+                    <AlertCircle size={20} />
+                    {error}
                     <button
-                      onClick={clearSearch}
-                      className="text-blue-500 text-sm hover:underline mt-2"
+                      onClick={handleManualReconnect}
+                      className="px-3 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600 mt-2"
                     >
-                      Clear search
+                      Retry Connection
                     </button>
                   </div>
+                ) : isSearching ? (
+                  visibleFilteredPosts.length === 0 ? (
+                    <div className="text-center py-10 text-gray-500">
+                      <Search size={32} className="mx-auto mb-2 text-gray-400" />
+                      <p>No messages found for "{searchQuery}"</p>
+                      <button
+                        onClick={clearSearch}
+                        className="text-blue-500 text-sm hover:underline mt-2"
+                      >
+                        Clear search
+                      </button>
+                    </div>
+                  ) : (
+                    visibleFilteredPosts.map((post, idx) => {
+                      const prevPost = idx > 0 ? visibleFilteredPosts[idx - 1] : null;
+                      const showDateSep =
+                        !prevPost ||
+                        getMessageDayKey(post.createdAt || post.timestamp) !==
+                          getMessageDayKey(prevPost.createdAt || prevPost.timestamp);
+
+                      const isMsgDeleted = Boolean(
+                        deletedMessageIds.has(post.id) ||
+                        post.isDeleted ||
+                        post.content === "This message was deleted" ||
+                        post.content === "This message is deleted"
+                      );
+
+                      return (
+                        <React.Fragment key={post.id || `filter-${idx}`}>
+                          {showDateSep && (
+                            <div className="flex justify-center my-3 select-none">
+                              <span
+                                className="px-3 py-1 rounded-full text-[11px] font-semibold shadow-xs"
+                                style={{
+                                  backgroundColor: currentThemeConfig.badgeBg,
+                                  color: currentThemeConfig.textColor,
+                                }}
+                              >
+                                {formatDayLabel(post.createdAt || post.timestamp)}
+                              </span>
+                            </div>
+                          )}
+                          <ThreadCard
+                            id={`post-${post.id}`}
+                            thread={post}
+                            currentUsername={username}
+                            currentUser={currentUser}
+                            onRetry={retrySend}
+                            onReply={handleReply}
+                            onDeleteForMe={handleDeleteForMe}
+                            onDeleteForEveryone={handleDeleteForEveryone}
+                            isDeleted={isMsgDeleted}
+                          />
+                        </React.Fragment>
+                      );
+                    })
+                  )
+                ) : visiblePosts.length === 0 ? (
+                  <div className="text-center py-10 text-gray-500">
+                    <MessageCircle size={32} className="mx-auto mb-2 text-gray-400" />
+                    <p className="font-semibold text-gray-700">No messages yet</p>
+                    <p className="text-xs text-gray-500 mt-1">Start the conversation below!</p>
+                  </div>
                 ) : (
-                  filteredPosts.map((post) => (
-                    <ThreadCard
-                      key={post.id}
-                      id={`post-${post.id}`}
-                      thread={post}
-                      currentUsername={username}
-                      currentUser={currentUser}
-                      onRetry={retrySend}
-                    />
-                  ))
-                )
-              ) : posts.length === 0 ? (
-                <div className="text-center py-10 text-gray-500">
-                  <MessageCircle size={32} className="mx-auto mb-2 text-gray-400" />
-                  <p>No messages yet</p>
-                  <p className="text-sm">Start the conversation!</p>
-                </div>
-              ) : (
-                posts.map((post) => (
-                  <ThreadCard
-                    key={post.id}
-                    id={`post-${post.id}`}
-                    thread={post}
-                    currentUsername={username}
-                    currentUser={currentUser}
-                    onRetry={retrySend}
-                  />
-                ))
+                  visiblePosts.map((post, idx) => {
+                    const prevPost = idx > 0 ? visiblePosts[idx - 1] : null;
+                    const showDateSep =
+                      !prevPost ||
+                      getMessageDayKey(post.createdAt || post.timestamp) !==
+                        getMessageDayKey(prevPost.createdAt || prevPost.timestamp);
+
+                    const isMsgDeleted = Boolean(
+                      deletedMessageIds.has(post.id) ||
+                      post.isDeleted ||
+                      post.content === "This message was deleted" ||
+                      post.content === "This message is deleted"
+                    );
+
+                    return (
+                      <React.Fragment key={post.id || `post-${idx}`}>
+                        {showDateSep && (
+                          <div className="flex justify-center my-3 select-none">
+                            <span
+                              className="px-3 py-1 rounded-full text-[11px] font-semibold shadow-xs"
+                              style={{
+                                backgroundColor: currentThemeConfig.badgeBg,
+                                color: currentThemeConfig.textColor,
+                              }}
+                            >
+                              {formatDayLabel(post.createdAt || post.timestamp)}
+                            </span>
+                          </div>
+                        )}
+                        <ThreadCard
+                          id={`post-${post.id}`}
+                          thread={post}
+                          currentUsername={username}
+                          currentUser={currentUser}
+                          onRetry={retrySend}
+                          onReply={handleReply}
+                          onDeleteForMe={handleDeleteForMe}
+                          onDeleteForEveryone={handleDeleteForEveryone}
+                          isDeleted={isMsgDeleted}
+                        />
+                      </React.Fragment>
+                    );
+                  })
+                )}
+                <div ref={postsEndRef} />
+              </div>
+
+              {/* Floating Jump to Bottom Button */}
+              {showScrollBottom && (
+                <button
+                  type="button"
+                  onClick={scrollToBottom}
+                  className="fixed bottom-24 right-8 z-30 p-2.5 rounded-full bg-[#00529B] text-white shadow-xl hover:bg-blue-700 transition-all flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95"
+                  title="Scroll to bottom"
+                >
+                  <ChevronDown size={18} />
+                </button>
               )}
-              <div ref={postsEndRef} />
             </div>
             {/* Composer - Fixed at bottom */}
-            <div className="border-t bg-white p-2 sticky bottom-0">
+            <div className="border-t bg-white p-2 sticky bottom-0 z-20">
               <ThreadComposer
                 groupId={groupId}
                 onThreadCreated={handleNewPost}
                 onInputStart={handleTypingStart}
                 onInputEnd={handleTypingEnd}
                 username={currentUser?.email || username}
+                replyToPost={replyToPost}
+                onCancelReply={handleCancelReply}
               />
             </div>
           </div>
@@ -2106,6 +2374,84 @@ console.log('🔍 [FORUM] handleNewPost debug:', {
           onProceed={handleProceedAfterEmail}
         />
       )}
+      {/* 🎨 Chat Wallpaper Picker Modal */}
+      {showWallpaperPicker && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={() => setShowWallpaperPicker(false)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md border border-gray-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center pb-4 mb-4 border-b border-gray-100">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-blue-100 rounded-xl text-blue-600">
+                  <Palette size={20} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-gray-900">Chat Wallpaper</h3>
+                  <p className="text-xs text-gray-500">Choose your favorite background theme</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowWallpaperPicker(false)}
+                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 max-h-[60vh] overflow-y-auto p-1">
+              {WALLPAPER_THEMES.map((theme) => {
+                const isSelected = wallpaperTheme === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    onClick={() => handleWallpaperSelect(theme.id)}
+                    className={`flex flex-col items-center gap-2.5 p-3 rounded-xl border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-blue-600 ring-4 ring-blue-500/10 shadow-sm bg-blue-50/20'
+                        : 'border-gray-200 hover:border-gray-300 hover:shadow-xs'
+                    }`}
+                  >
+                    <div
+                      className="w-full h-20 rounded-lg border border-black/10 relative overflow-hidden flex items-center justify-center shadow-inner"
+                      style={{ backgroundColor: theme.bgColor }}
+                    >
+                      {theme.doodleColor !== 'transparent' && (
+                        <div
+                          className="absolute inset-0 opacity-40"
+                          style={{
+                            backgroundImage: `radial-gradient(${theme.doodleColor} 1.5px, transparent 1.5px)`,
+                            backgroundSize: '16px 16px',
+                          }}
+                        />
+                      )}
+                      {isSelected ? (
+                        <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-md relative z-10">
+                          <Check size={16} />
+                        </div>
+                      ) : (
+                        <span
+                          className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: theme.badgeBg, color: theme.textColor }}
+                        >
+                          Aa
+                        </span>
+                      )}
+                    </div>
+                    <span className={`text-xs font-medium ${isSelected ? 'text-blue-700 font-bold' : 'text-gray-700'}`}>
+                      {theme.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ⚙️ Media Settings Modal */}
       {showSettingsModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">

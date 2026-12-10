@@ -16,7 +16,7 @@ apiClient.interceptors.request.use((config) => {
   try {
     const fullUrl = `${config.baseURL || ''}${config.url || ''}`;
     console.debug('[api] request', config.method, fullUrl);
-  } catch (_) {}
+  } catch (_) { }
   return config;
 });
 
@@ -43,31 +43,63 @@ apiClient.interceptors.response.use(
 
 // Authentication API
 export const authAPI = {
-  login: async (username, password) => {
+  login: async (username, password, options = {}) => {
+    const { forceLogout = false, clientSessionId = null, deviceInfo = null } = options;
     try {
-      // Prefer form-urlencoded as some backends expect it
-      const form = new URLSearchParams();
-      form.append('username', username);
-      form.append('password', password);
+      const trimmedUsername = (username || '').trim();
+      const trimmedPassword = password || '';
 
-      try {
-        const response = await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/login', form, {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        });
-        return response.data;
-      } catch (err) {
-        // Fallback to alternate auth path using JSON body
-        const response = await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/auth/login', { username, password });
-        return response.data;
-      }
+      const jsonPayload = {
+        username: trimmedUsername,
+        password: trimmedPassword,
+        forceLogout: !!forceLogout,
+        clientSessionId,
+        deviceInfo,
+      };
+
+      const response = await apiClient.post('http://localhost:8086/api/users/login', jsonPayload, {
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return response.data;
     } catch (error) {
       throw error;
     }
   },
 
+  logout: async (userId, sessionId) => {
+    try {
+      if (!userId) return null;
+      const response = await apiClient.post('http://localhost:8086/api/users/logout', {
+        userId,
+        sessionId,
+      });
+      return response.data;
+    } catch (err) {
+      console.warn('Logout API error:', err.message);
+      return null;
+    }
+  },
+
+  checkSession: async () => {
+    return { valid: true };
+  },
+
+  heartbeat: async (userId, sessionId) => {
+    try {
+      if (!userId || !sessionId) return null;
+      const response = await apiClient.post('http://localhost:8086/api/users/heartbeat', {
+        userId,
+        sessionId,
+      });
+      return response.data;
+    } catch (_) {
+      return null;
+    }
+  },
+
   getCurrentUser: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/me');
+      const response = await apiClient.get('http://localhost:8086/api/users/me');
       return response.data;
     } catch (error) {
       throw error;
@@ -79,7 +111,7 @@ export const authAPI = {
 export const inspectionFormAPI = {
   getAllForms: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms');
+      const response = await apiClient.get('http://localhost:8086/api/inspection-forms');
       return response.data;
     } catch (error) {
       throw error;
@@ -88,7 +120,7 @@ export const inspectionFormAPI = {
 
   getFormById: async (id) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}`);
+      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -97,7 +129,7 @@ export const inspectionFormAPI = {
 
   getFormsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/status/${status}`);
+      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/status/${status}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -106,7 +138,7 @@ export const inspectionFormAPI = {
 
   getFormsBySubmitter: async (submitter) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/submitter/${submitter}`);
+      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/submitter/${submitter}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -115,7 +147,7 @@ export const inspectionFormAPI = {
 
   createForm: async (formData) => {
     try {
-      const response = await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms', formData);
+      const response = await apiClient.post('http://localhost:8086/api/inspection-forms', formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -124,7 +156,7 @@ export const inspectionFormAPI = {
 
   updateForm: async (id, formData) => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}`, formData);
+      const response = await apiClient.put(`http://localhost:8086/api/inspection-forms/${id}`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -133,7 +165,7 @@ export const inspectionFormAPI = {
 
   submitForm: async (id, submittedBy) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}/submit`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/submit`, null, {
         params: { submittedBy },
       });
       return response.data;
@@ -144,7 +176,7 @@ export const inspectionFormAPI = {
 
   approveForm: async (id, reviewedBy, comments = '') => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}/approve`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/approve`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -155,7 +187,7 @@ export const inspectionFormAPI = {
 
   rejectForm: async (id, reviewedBy, comments) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}/reject`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/reject`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -166,7 +198,7 @@ export const inspectionFormAPI = {
 
   downloadPdf: async (id, username) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}/pdf/${username}`, {
+      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/${id}/pdf/${username}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' },
       });
@@ -189,7 +221,7 @@ export const inspectionFormAPI = {
 
   sendEmailWithPdf: async (id, emailData) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/inspection-forms/${id}/email-pdf`, emailData);
+      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/email-pdf`, emailData);
       return response.data;
     } catch (error) {
       console.error('Error sending email:', error);
@@ -203,7 +235,7 @@ export const inspectionFormAPI = {
 export const printingInspectionAPI = {
   getAllReports: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection');
+      const response = await apiClient.get('http://localhost:8086/api/printing-inspection');
       return response.data;
     } catch (error) {
       throw error;
@@ -212,7 +244,7 @@ export const printingInspectionAPI = {
 
   getReportById: async (id) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/${id}`);
+      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -221,7 +253,7 @@ export const printingInspectionAPI = {
 
   getReportsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/status`, {
+      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/status`, {
         params: { status }
       });
       return response.data;
@@ -232,7 +264,7 @@ export const printingInspectionAPI = {
 
   createReport: async (reportData) => {
     try {
-      const response = await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection', reportData);
+      const response = await apiClient.post('http://localhost:8086/api/printing-inspection', reportData);
       return response.data;
     } catch (error) {
       throw error;
@@ -241,7 +273,7 @@ export const printingInspectionAPI = {
 
   updateReport: async (id, reportData) => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/${id}`, reportData);
+      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/${id}`, reportData);
       return response.data;
     } catch (error) {
       throw error;
@@ -250,7 +282,7 @@ export const printingInspectionAPI = {
 
   submitReport: async (id, userName) => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/submit/${id}`);
+      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/submit/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -259,7 +291,7 @@ export const printingInspectionAPI = {
 
   approveReport: async (id, userName, comments = '') => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/approve/${id}`, null, {
+      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/approve/${id}`, null, {
         params: { comments }
       });
       return response.data;
@@ -270,7 +302,7 @@ export const printingInspectionAPI = {
 
   rejectReport: async (id, userName, comments) => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/reject/${id}`, null, {
+      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/reject/${id}`, null, {
         params: { comments }
       });
       return response.data;
@@ -281,7 +313,7 @@ export const printingInspectionAPI = {
 
   deleteReport: async (id) => {
     try {
-      await apiClient.delete(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/${id}`);
+      await apiClient.delete(`http://localhost:8086/api/printing-inspection/${id}`);
       return true;
     } catch (error) {
       throw error;
@@ -290,7 +322,7 @@ export const printingInspectionAPI = {
 
   downloadPdf: async (id, userName) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/pdf/${id}`, {
+      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/pdf/${id}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' }
       });
@@ -313,7 +345,7 @@ export const printingInspectionAPI = {
 
   getReportSummary: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/printing-inspection/summary');
+      const response = await apiClient.get('http://localhost:8086/api/printing-inspection/summary');
       return response.data;
     } catch (error) {
       throw error;
@@ -325,7 +357,7 @@ export const printingInspectionAPI = {
 export const lineClearanceAPI = {
   getAllForms: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance');
+      const response = await apiClient.get('http://localhost:8086/api/line-clearance');
       return response.data;
     } catch (error) {
       throw error;
@@ -334,7 +366,7 @@ export const lineClearanceAPI = {
 
   getFormById: async (id) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}`);
+      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -343,7 +375,7 @@ export const lineClearanceAPI = {
 
   getFormsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/status/${status}`);
+      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/status/${status}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -352,7 +384,7 @@ export const lineClearanceAPI = {
 
   getFormsBySubmitter: async (submitter) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/submitter/${submitter}`);
+      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/submitter/${submitter}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -361,7 +393,7 @@ export const lineClearanceAPI = {
 
   createForm: async (formData) => {
     try {
-      const response = await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance', formData);
+      const response = await apiClient.post('http://localhost:8086/api/line-clearance', formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -370,7 +402,7 @@ export const lineClearanceAPI = {
 
   updateForm: async (id, formData) => {
     try {
-      const response = await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}`, formData);
+      const response = await apiClient.put(`http://localhost:8086/api/line-clearance/${id}`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -379,7 +411,7 @@ export const lineClearanceAPI = {
 
   submitForm: async (id, submittedBy) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}/submit`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/submit`, null, {
         params: { submittedBy },
       });
       return response.data;
@@ -390,7 +422,7 @@ export const lineClearanceAPI = {
 
   approveForm: async (id, reviewedBy, comments = '') => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}/approve`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/approve`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -401,7 +433,7 @@ export const lineClearanceAPI = {
 
   rejectForm: async (id, reviewedBy, comments) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}/reject`, null, {
+      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/reject`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -412,7 +444,7 @@ export const lineClearanceAPI = {
 
   downloadPdf: async (id, username) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}/pdf/${username}`, {
+      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/${id}/pdf/${username}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' },
       });
@@ -435,7 +467,7 @@ export const lineClearanceAPI = {
 
   sendEmailWithPdf: async (id, emailData) => {
     try {
-      const response = await apiClient.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/line-clearance/${id}/email-pdf`, emailData);
+      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/email-pdf`, emailData);
       return response.data;
     } catch (error) {
       console.error('Error sending email:', error);
@@ -448,7 +480,7 @@ export const lineClearanceAPI = {
 export const userAPI = {
   getAllUsers: async () => {
     try {
-      const response = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users');
+      const response = await apiClient.get('http://localhost:8086/api/users');
       return response.data;
     } catch (error) {
       throw error;
@@ -457,7 +489,7 @@ export const userAPI = {
 
   getUsersByRole: async (role) => {
     try {
-      const response = await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/role/${role}`);
+      const response = await apiClient.get(`http://localhost:8086/api/users/role/${role}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -470,18 +502,18 @@ export const userAPI = {
 // --------------------------
 
 export const authApi = {
-  login: async (username, password) => (await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/auth/login', { username, password })).data,
+  login: async (username, password) => await authAPI.login(username, password),
 };
 
 export const jsonDataApi = {
   list: async () => {
-    const { data } = await apiClient.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data');
+    const { data } = await apiClient.get('http://localhost:8086/api/public/json-data');
     if (data && typeof data === 'object' && 'success' in data) return data;
     return { success: true, data };
   },
-  getById: async (id) => (await apiClient.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`)).data,
-  save: async (payload) => (await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data', payload)).data,
-  update: async (id, jsonContent) => (await apiClient.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`, { jsonContent })).data,
+  getById: async (id) => (await apiClient.get(`http://localhost:8086/api/public/json-data/${id}`)).data,
+  save: async (payload) => (await apiClient.post('http://localhost:8086/api/public/json-data', payload)).data,
+  update: async (id, jsonContent) => (await apiClient.put(`http://localhost:8086/api/public/json-data/${id}`, { jsonContent })).data,
   upsert: async (id, jsonContent) => {
     let body;
     try {
@@ -490,9 +522,9 @@ export const jsonDataApi = {
     } catch (e) {
       body = { id, jsonContent };
     }
-    return (await apiClient.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data', body)).data;
+    return (await apiClient.post('http://localhost:8086/api/public/json-data', body)).data;
   },
-  remove: async (id) => (await apiClient.delete(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`)).data,
+  remove: async (id) => (await apiClient.delete(`http://localhost:8086/api/public/json-data/${id}`)).data,
 };
 
 export const annexureApi = {

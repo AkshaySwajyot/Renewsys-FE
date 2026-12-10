@@ -148,7 +148,7 @@ const TTFProductionForm = () => {
     };
 
     try {
-      const response = await fetch("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data", {
+      const response = await fetch("http://localhost:8086/api/public/json-data", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

@@ -359,7 +359,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
   useEffect(() => {
     const fetchLogo = async () => {
       try {
-        const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo');
+        const response = await fetch('http://localhost:8086/api/logo');
         if (response.ok) {
           const blob = await response.blob();
           setDynamicLogo(URL.createObjectURL(blob));
@@ -397,7 +397,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
   const loadExistingInspection = async (id) => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
       if (response.data.success) {
         const existingData = JSON.parse(response.data.data.jsonContent);
         setExistingData(existingData);
@@ -595,7 +595,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
 
     try {
       setIsLoading(true);
-      const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data", payload);
+      const res = await axios.post("http://localhost:8086/api/public/json-data", payload);
       if (res.data.success) {
         const id = res.data.data.id;
         setInspectionId(id);
@@ -673,7 +673,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
           sapReferenceId: source === 'SAP' ? sapReferenceId : null // Add SAP reference if from SAP
         };
 
-        await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`, payload);
+        await axios.put(`http://localhost:8086/api/public/json-data/${inspectionId}`, payload);
         setLineContributions(updatedContributions);
       }
       alert("✅ All fields and distribution saved!");
@@ -718,7 +718,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
       
       // Delete production plan data
       console.log("Deleting production plan:", inspectionId);
-      await axios.delete(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`);
+      await axios.delete(`http://localhost:8086/api/public/json-data/${inspectionId}`);
       
       alert("✅ Job assignment deleted successfully!");
       
@@ -841,7 +841,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
       if (inspectionId) {
         try {
           console.log("Updating production plan status for ID:", inspectionId);
-          const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`);
+          const response = await axios.get(`http://localhost:8086/api/public/json-data/${inspectionId}`);
           if (response.data.success) {
             const existingData = JSON.parse(response.data.data.jsonContent);
             
@@ -854,7 +854,7 @@ export default function ProductionPlanningForm({ onClose, editInspectionId, onSa
               }
             };
             
-            await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`, {
+            await axios.put(`http://localhost:8086/api/public/json-data/${inspectionId}`, {
               jsonContent: JSON.stringify(updatedData)
             });
             console.log("✅ Production plan status updated to SUBMITTED");

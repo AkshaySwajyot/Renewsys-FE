@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import SockJS from "sockjs-client";
+import { Client } from "@stomp/stompjs";
 import {
   ClipboardList,
   Play,
@@ -23,7 +25,10 @@ import {
   MessageCircle,
   X,
   Database,
-  Search
+  Search,
+  Bell,
+  BellRing,
+  ArrowRightCircle
 } from "lucide-react";
 import ForumThreadView from "../forum/ForumThreadView";
 import { fetchLineGroups } from "../forum/Api/forumapi";
@@ -34,6 +39,7 @@ import WorkOrderDetailsModal from './WorkOrderDetailsModal';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import SapSyncDialog from "./SapSyncDialog";
 import SapAssignmentForm from "./SapAssignmentForm";
+import SapListDashboard from "./SapListDashboard";
 
 const statusClasses = {
   'UPCOMING': 'bg-gray-100 text-gray-800',
@@ -138,156 +144,6 @@ const TableInputField = ({ order, onSave, lineRemainingQty }) => {
   );
 };
 
-// SAP Fetch Popup Component
-const SapFetchPopup = ({ onClose, onSapDataFetched }) => {
-  const [productionOrder, setProductionOrder] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleFetch = async () => {
-    if (!productionOrder.trim()) {
-      setError('Please enter Production Order number');
-      return;
-    }
-
-    // Format: RNW001 to RNW020
-    const po = productionOrder.trim().toUpperCase();
-    if (!/^RNW\d{3}$/.test(po)) {
-      setError('Invalid format. Use RNW001, RNW002, ... RNW020');
-      return;
-    }
-
-    setIsLoading(true);
-    setError('');
-
-    try {
-      // Fetch from SAP API
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/sap/data/order/${po}`);
-      
-      // NEW CODE:
-if (response.data.success) {
-  // Success! Pass data to the new SAP Assignment Form
-  onSapDataFetched(response.data.data);
-  onClose();
-} else {
-        setError('SAP data not found');
-      }
-    } catch (err) {
-      console.error('SAP fetch error:', err);
-      setError(`SAP data not found for ${po}. Available: RNW001 to RNW020`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleFetch();
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="bg-white rounded-xl shadow-2xl w-full max-w-md"
-      >
-        <div className="flex items-center justify-between p-6 border-b">
-          <div className="flex items-center gap-3">
-            <Database className="h-6 w-6 text-blue-600" />
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">Fetch from SAP</h2>
-              <p className="text-sm text-gray-600">Enter Production Order number (RNW001-RNW020)</p>
-            </div>
-          </div>
-          <button 
-            onClick={onClose}
-            className="p-2 hover:bg-gray-100 rounded-full"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <div className="p-6">
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Production Order Number *
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={productionOrder}
-                  onChange={(e) => setProductionOrder(e.target.value.toUpperCase())}
-                  onKeyPress={handleKeyPress}
-                  placeholder="Enter RNW001, RNW002, etc."
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-lg"
-                  autoFocus
-                />
-                <Search className="absolute right-3 top-3 h-5 w-5 text-gray-400" />
-              </div>
-              <p className="text-sm text-gray-500 mt-2">
-                Available orders: RNW001 to RNW020
-              </p>
-            </div>
-
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                <div className="flex items-center">
-                  <AlertCircle className="h-5 w-5 text-red-400 mr-2" />
-                  <p className="text-red-600 text-sm">{error}</p>
-                </div>
-              </div>
-            )}
-
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <h4 className="font-semibold text-blue-800 mb-2 flex items-center">
-                <CheckCircle className="h-4 w-4 mr-2" /> SAP Data Preview
-              </h4>
-              <div className="text-sm text-blue-700 space-y-1">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>Production Order: <span className="font-semibold">{productionOrder || '--'}</span></div>
-                  {/* <div>SAP Reference: <span className="font-semibold">
-                    {productionOrder ? 'RAM' + productionOrder.replace('RNW', '').padStart(6, '0') : '--'}
-                  </span></div> */}
-                </div>
-                <p className="text-xs mt-2">All fields will be auto-filled from SAP database</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-3 p-6 border-t bg-gray-50 rounded-b-xl">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleFetch}
-            disabled={isLoading || !productionOrder.trim()}
-            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
-          >
-            {isLoading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                Fetching...
-              </>
-            ) : (
-              <>
-                <Database className="h-4 w-4" />
-                Fetch & Open Form
-              </>
-            )}
-          </button>
-        </div>
-      </motion.div>
-    </div>
-  );
-};
-
 export default function OperatorDashboard() {
   const [workOrders, setWorkOrders] = useState([]);
   const [filteredOrders, setFilteredOrders] = useState([]);
@@ -301,8 +157,7 @@ export default function OperatorDashboard() {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [currentView, setCurrentView] = useState('jobs'); // 'jobs' or 'analytics'
 
-  // === SAP Fetch State ===
-  const [showSapFetch, setShowSapFetch] = useState(false);
+  // === SAP Form State ===
   const [sapDataForForm, setSapDataForForm] = useState(null);
 
   // === Chat & Line Group State (Your Feature) ===
@@ -325,6 +180,105 @@ const [sapAssignmentData, setSapAssignmentData] = useState(null);
 
   // Add with other state declarations
 const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
+const [showSapListDashboard, setShowSapListDashboard] = useState(false);
+const [sapNotifications, setSapNotifications] = useState([]);
+const [liveSapToast, setLiveSapToast] = useState(null);
+const sapStompClientRef = useRef(null);
+
+const loadSapNotifications = async () => {
+  try {
+    const res = await axios.get('http://localhost:8086/api/sap/notifications?unreadOnly=true');
+    if (res.data?.success && Array.isArray(res.data.notifications)) {
+      setSapNotifications(res.data.notifications);
+    }
+  } catch (err) {
+    console.warn('SAP notifications fetch warning:', err?.message);
+  }
+};
+
+const dismissSapNotification = async (notifId) => {
+  setSapNotifications((prev) => prev.filter((n) => n.id !== notifId));
+  if (liveSapToast?.id === notifId) {
+    setLiveSapToast(null);
+  }
+  try {
+    await axios.post(`http://localhost:8086/api/sap/notifications/${notifId}/read`);
+  } catch (err) {
+    console.warn('Failed to mark SAP notification read:', err?.message);
+  }
+};
+
+const dismissAllSapNotifications = async () => {
+  setSapNotifications([]);
+  setLiveSapToast(null);
+  try {
+    await axios.post('http://localhost:8086/api/sap/notifications/read-all');
+  } catch (err) {
+    console.warn('Failed to mark all SAP notifications read:', err?.message);
+  }
+};
+
+const handleAssignFromNotification = async (notif) => {
+  const po = notif.productionOrder;
+  try {
+    const res = await axios.get(`http://localhost:8086/api/sap/data/order/${encodeURIComponent(po)}`);
+    if (res.data?.success && res.data?.data) {
+      await dismissSapNotification(notif.id);
+      setSapAssignmentData(res.data.data);
+      setShowSapAssignmentForm(true);
+    }
+  } catch (err) {
+    console.error('Failed to open SAP order from notification:', err);
+  }
+};
+
+useEffect(() => {
+  if (!isSupervisor) return;
+
+  loadSapNotifications();
+  const pollInterval = setInterval(loadSapNotifications, 30000);
+
+  let client = null;
+  try {
+    const socket = new SockJS('http://localhost:8086/ws');
+    client = new Client({
+      webSocketFactory: () => socket,
+      reconnectDelay: 5000,
+      onConnect: () => {
+        client.subscribe('/topic/sap-notifications', (msg) => {
+          try {
+            const payload = JSON.parse(msg.body);
+            const notif = payload?.notification;
+            if (payload?.type === 'SAP_ORDER_RELEASED' && notif) {
+              setSapNotifications((prev) => {
+                if (prev.some((x) => x.id === notif.id)) return prev;
+                return [notif, ...prev];
+              });
+              setLiveSapToast(notif);
+            }
+          } catch (parseErr) {
+            console.error('Error parsing SAP notification WebSocket event:', parseErr);
+          }
+        });
+      },
+      onStompError: (frame) => {
+        console.warn('SAP WebSocket STOMP error:', frame);
+      },
+    });
+    client.activate();
+    sapStompClientRef.current = client;
+  } catch (wsErr) {
+    console.warn('Failed to connect SAP notification WebSocket:', wsErr);
+  }
+
+  return () => {
+    clearInterval(pollInterval);
+    if (client) {
+      client.deactivate();
+      sapStompClientRef.current = null;
+    }
+  };
+}, [isSupervisor]);
 
   // === Load Line Groups ===
   useEffect(() => {
@@ -496,7 +450,7 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
   const loadWorkOrders = async () => {
     try {
       setIsLoading(true);
-      const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data");
+      const res = await axios.get("http://localhost:8086/api/public/json-data");
       if (res.data.success) {
         let allOrders = res.data.data
           .map(item => {
@@ -796,7 +750,7 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
       rows: { ...order.jsonContent.rows, status: newStatus, "9": newStatus, completedQty: additionalData.completedQty?.toString() || order.jsonContent.rows?.completedQty || order.jsonContent.rows?.["8"] },
       lineContributions: additionalData.lineContributions || order.jsonContent.lineContributions
     };
-    await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${orderId}`, { jsonContent: JSON.stringify(updatedJsonContent) });
+    await axios.put(`http://localhost:8086/api/public/json-data/${orderId}`, { jsonContent: JSON.stringify(updatedJsonContent) });
   };
 
   const handleSaveHourlyUpdate = async (orderId, newCompletedQty) => {
@@ -837,12 +791,12 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
     // Get the production order number (like RNW001, RNW002, etc.)
     const productionOrder = order.orderNo;
     
-    if (productionOrder && /^RNW\d{3}$/.test(productionOrder)) {
+    if (productionOrder && productionOrder.trim() !== '') {
       console.log(`🔄 Updating SAP table for: ${productionOrder} with quantity: ${newCompleted}`);
       
       // Call SAP API to update completed quantity in SapData table
       const sapResponse = await axios.post(
-        `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/sap/update-completed/${productionOrder}`,
+        `http://localhost:8086/api/sap/update-completed/${productionOrder}`,
         {
           completedQty: newCompleted  // Send the NEW quantity added
         }
@@ -927,7 +881,7 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
   try {
     const productionOrder = order.orderNo;
     
-    if (productionOrder && /^RNW\d{3}$/.test(productionOrder)) {
+    if (productionOrder && productionOrder.trim() !== '') {
       // Calculate remaining quantity to complete (if any)
       const assigned = order.operatorAssignedQty || 0;
       const current = order.operatorCompletedQty || 0;
@@ -937,7 +891,7 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
         console.log(`🔄 Completing SAP order ${productionOrder} with remaining: ${remainingQty}`);
         
         await axios.post(
-          `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/sap/update-completed/${productionOrder}`,
+          `http://localhost:8086/api/sap/update-completed/${productionOrder}`,
           { completedQty: remainingQty }
         );
         console.log(`✅ Final completion synced to SAP table for ${productionOrder}`);
@@ -948,7 +902,7 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
         console.log(`🔄 Marking SAP order ${productionOrder} as COMPLETED`);
         
         await axios.post(
-          `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/sap/data`,
+          `http://localhost:8086/api/sap/data`,
           {
             productionOrder: productionOrder,
             status: "COMPLETED"
@@ -1508,7 +1462,24 @@ const [showSapSyncDialog, setShowSapSyncDialog] = useState(false);
   );
 
   // === Modals ===
-  // === Modals - Check for SAP Assignment Form FIRST ===
+  if (showSapListDashboard) {
+  return (
+    <SapListDashboard
+      workOrders={workOrders}
+      onClose={() => {
+        setShowSapListDashboard(false);
+        loadWorkOrders();
+      }}
+      onAssignOrder={(sapData) => {
+        setSapAssignmentData(sapData);
+        setShowSapListDashboard(false);
+        setShowSapAssignmentForm(true);
+      }}
+    />
+  );
+}
+
+// === Modals - Check for SAP Assignment Form FIRST ===
 if (showSapAssignmentForm) {
   return (
     <SapAssignmentForm
@@ -1544,6 +1515,91 @@ if (showEditForm && editOrderId) return <EditFormOperator onClose={handleCloseOp
       {isSupervisor && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-6 flex justify-center">
           <ViewToggle />
+        </motion.div>
+      )}
+
+      {/* Real-Time SAP Release Notification Banner for Site Supervisor */}
+      {isSupervisor && sapNotifications.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6 bg-gradient-to-r from-indigo-50 via-blue-50 to-emerald-50 border border-indigo-200 rounded-2xl p-4 shadow-md"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="p-2 bg-indigo-600 text-white rounded-xl animate-pulse">
+                <BellRing className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  SAP Order Release Alerts ({sapNotifications.length})
+                </h3>
+                <p className="text-xs text-gray-600">
+                  New production orders released from SAP S/4HANA ready for Renewsys MES line assignment
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setShowSapListDashboard(true)}
+                className="px-3 py-1.5 text-xs font-semibold bg-white border border-indigo-200 text-indigo-700 rounded-lg hover:bg-indigo-50"
+              >
+                Open SAP List
+              </button>
+              <button
+                onClick={dismissAllSapNotifications}
+                className="px-3 py-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 rounded-lg"
+              >
+                Mark All Read
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 max-h-52 overflow-y-auto">
+            {sapNotifications.map((notif) => (
+              <div
+                key={notif.id}
+                className="bg-white border border-indigo-100 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-sm"
+              >
+                <div className="flex items-start gap-3">
+                  <Database className="h-5 w-5 text-indigo-600 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-indigo-700">
+                        {notif.productionOrder}
+                      </span>
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
+                        RELEASED ({notif.protocol || 'REST'})
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        Plant {notif.plant || '1000'}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-800 font-medium mt-0.5">
+                      {notif.materialDescription || notif.material} • Qty: {notif.quantity} {notif.unit || 'EA'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => handleAssignFromNotification(notif)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 transition-colors"
+                  >
+                    <ArrowRightCircle className="h-4 w-4" />
+                    Assign Now
+                  </button>
+                  <button
+                    onClick={() => dismissSapNotification(notif.id)}
+                    className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+                    title="Dismiss alert"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </motion.div>
       )}
 
@@ -1613,16 +1669,9 @@ if (showEditForm && editOrderId) return <EditFormOperator onClose={handleCloseOp
           setSapDataForForm(null);
           setShowCreateForm(true); 
         }} 
-        className="w-full bg-gradient-to-r from-orange-500 to-orange-600 text-white py-3 px-4 rounded-lg hover:from-orange-600 hover:to-orange-700 flex items-center justify-center font-semibold transition-all duration-300"
+        className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white py-3 px-4 rounded-lg hover:from-blue-600 hover:to-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none flex items-center justify-center font-semibold transition-all duration-300"
       >
         <Plus className="h-5 w-5 mr-2" /> Create Job (Manual)
-      </button>
-      
-      <button 
-        onClick={() => setShowSapFetch(true)}
-        className="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-3 px-4 rounded-lg hover:from-blue-600 hover:to-purple-700 flex items-center justify-center font-semibold transition-all duration-300"
-      >
-        <Database className="h-5 w-5 mr-2" /> Fetch from SAP
       </button>
 
       {/* ✅ SAP Sync Button - Opens Dialog */}
@@ -1631,6 +1680,14 @@ if (showEditForm && editOrderId) return <EditFormOperator onClose={handleCloseOp
         className="w-full bg-gradient-to-r from-purple-500 to-indigo-600 text-white py-3 px-4 rounded-lg hover:from-purple-600 hover:to-indigo-700 flex items-center justify-center font-semibold transition-all duration-300"
       >
         <Database className="h-5 w-5 mr-2" /> Sync to SAP
+      </button>
+
+      {/* ✅ SAP List Button - Opens Live SAP Orders Dashboard (Idle / Running / Completed) */}
+      <button
+        onClick={() => setShowSapListDashboard(true)}
+        className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 text-white py-3 px-4 rounded-lg hover:from-emerald-600 hover:to-teal-700 flex items-center justify-center font-semibold transition-all duration-300"
+      >
+        <List className="h-5 w-5 mr-2" /> SAP List
       </button>
     </div>
   </div>
@@ -1773,18 +1830,6 @@ if (showEditForm && editOrderId) return <EditFormOperator onClose={handleCloseOp
         </>
       ) : null}
 
-      {/* SAP Fetch Popup */}
-      {showSapFetch && (
-  <SapFetchPopup 
-    onClose={() => setShowSapFetch(false)}
-    onSapDataFetched={(sapData) => {
-      // Open the new SAP Assignment Form instead
-      setSapAssignmentData(sapData);
-      setShowSapFetch(false);
-      setShowSapAssignmentForm(true); // <-- This opens the new form
-    }}
-  />
-)}
 {showSapAssignmentForm && (
   <SapAssignmentForm
     onClose={() => {
@@ -1824,17 +1869,74 @@ if (showEditForm && editOrderId) return <EditFormOperator onClose={handleCloseOp
   <SapSyncDialog
     isOpen={showSapSyncDialog}
     onClose={() => setShowSapSyncDialog(false)}
-    productionOrder="BULK_SYNC"
+    productionOrder={null}
     productionId={null}
     formData={null}
     distributionLines={[]}
     lineContributions={[]}
+    workOrders={workOrders}
+    onSyncSuccess={() => {
+      loadWorkOrders();
+      loadSapNotifications();
+    }}
   />
 )}
 
       {chatContext.open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 bg-black bg-opacity-50 z-40" onClick={closeChat} />
       )}
+
+      {/* Floating Real-Time SAP Release Toast Notification */}
+      <AnimatePresence>
+        {isSupervisor && liveSapToast && (
+          <motion.div
+            initial={{ opacity: 0, x: 80, scale: 0.95 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 80, scale: 0.95 }}
+            className="fixed top-20 right-6 z-50 w-full max-w-md bg-white border-2 border-indigo-500 rounded-2xl shadow-2xl p-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 bg-indigo-600 text-white rounded-xl flex-shrink-0">
+                <Bell className="h-5 w-5 animate-bounce" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+                    New SAP Order Released
+                  </span>
+                  <button
+                    onClick={() => setLiveSapToast(null)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="font-mono text-base font-bold text-gray-900 mt-0.5">
+                  Order #{liveSapToast.productionOrder}
+                </p>
+                <p className="text-sm text-gray-600 truncate">
+                  {liveSapToast.materialDescription || liveSapToast.material} — Qty: {liveSapToast.quantity} {liveSapToast.unit || 'EA'}
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <button
+                    onClick={() => handleAssignFromNotification(liveSapToast)}
+                    className="px-3.5 py-1.5 bg-indigo-600 text-white text-xs font-semibold rounded-lg hover:bg-indigo-700 flex items-center gap-1.5"
+                  >
+                    <ArrowRightCircle className="h-3.5 w-3.5" />
+                    Fetch & Assign Now
+                  </button>
+                  <button
+                    onClick={() => dismissSapNotification(liveSapToast.id)}
+                    className="px-3 py-1.5 border border-gray-300 text-gray-700 text-xs font-medium rounded-lg hover:bg-gray-50"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

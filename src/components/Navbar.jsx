@@ -111,7 +111,7 @@ const Navbar = ({ user, onLogout, children }) => {
             >
               {user?.id ? (
                 <img
-                  src={`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${user.id}/profile-photo`}
+                  src={`http://localhost:8086/api/users/${user.id}/profile-photo`}
                   alt="User Avatar"
                   className="w-10 h-10 object-cover"
                   onError={e => { e.target.onerror = null; e.target.style.display = 'none'; }}
@@ -151,10 +151,10 @@ const Navbar = ({ user, onLogout, children }) => {
                 </div>
                 <div className="px-4 py-3 border-t border-gray-100 flex gap-2">
                   <button
-                    className="flex-1 text-sm py-2 rounded-md border border-gray-300 hover:bg-gray-50"
+                    className="flex-1 text-sm py-2 rounded-md border border-gray-300 hover:bg-gray-50 font-medium"
                     onClick={() => {
                       setProfileOpen(false);
-                      navigate('/moc/profile');
+                      navigate('/profile');
                     }}
                   >
                     View Profile

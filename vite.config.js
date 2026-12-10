@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': {
-          target: (env.VITE_API_BASE_URL || 'https://qsutrarmsclm.hub.swajyot.co.in:8472').trim(),
+          target: (env.VITE_API_BASE_URL || 'http://localhost:8086').trim(),
           changeOrigin: true,
           secure: false,
         }
@@ -39,4 +39,4 @@ export default defineConfig(({ mode }) => {
   };
 });
 
-// https://qsutrarmsclm.hub.swajyot.co.in:8472
+// http://localhost:8086

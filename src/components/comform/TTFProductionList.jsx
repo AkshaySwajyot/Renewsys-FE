@@ -11,7 +11,7 @@ export default function TTFProductionList() {
     const fetchRecords = async () => {
       try {
         const res = await axios.get(
-          "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/all"
+          "http://localhost:8086/api/public/json-data/all"
         );
         if (res.data && res.data.success) {
           setRecords(res.data.data);

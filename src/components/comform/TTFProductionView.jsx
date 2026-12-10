@@ -47,7 +47,7 @@ const TTFProductionView = ({ date, onClose }) => {
         const defaultGroups = createDefaultGroups();
         
         // Use the correct endpoint from your backend that supports shift filtering
-        const url = `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/ttf/by-date-shift?date=${selectedDate}&shift=${selectedShift}`;
+        const url = `http://localhost:8086/api/public/ttf/by-date-shift?date=${selectedDate}&shift=${selectedShift}`;
         const res = await axios.get(url);
 
         if (res.data && Array.isArray(res.data)) {
@@ -110,7 +110,7 @@ const TTFProductionView = ({ date, onClose }) => {
     const fetchWeights = async () => {
       try {
         // Fetch both day and night weights regardless of selected shift
-        const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/ttf/json-data/weight-summary", {
+        const res = await axios.get("http://localhost:8086/api/public/ttf/json-data/weight-summary", {
           params: { date: selectedDate },
         });
 

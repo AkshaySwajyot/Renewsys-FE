@@ -11,7 +11,7 @@
 //   useEffect(() => {
 //     const fetchData = async () => {
 //       try {
-//         const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/json-data"); // adjust endpoint
+//         const res = await axios.get("http://localhost:8086/api/json-data"); // adjust endpoint
 //         const mapped = res.data.map((item) => {
 //           const parsed = JSON.parse(item.jsonContent);
 //           return {

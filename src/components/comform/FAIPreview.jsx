@@ -32,7 +32,7 @@ React.useEffect(() => {
     try {
       const id = searchParams.get('id');
       if (id) {
-        const response = await fetch(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+        const response = await fetch(`http://localhost:8086/api/public/json-data/${id}`);
         const result = await response.json();
         
         if (result.success && result.data) {
@@ -108,7 +108,7 @@ Quality Team`
     }
 
     // First fetch the complete data to get orderId
-    const dataResponse = await fetch(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+    const dataResponse = await fetch(`http://localhost:8086/api/public/json-data/${id}`);
     const dataResult = await dataResponse.json();
     
     if (!dataResult.success) {
@@ -119,7 +119,7 @@ Quality Team`
     const orderId = completeData.orderId; // This is the actual orderId from database
 
     // Now send the request with orderId
-    const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/fai/generate-pdf', {
+    const response = await fetch('http://localhost:8086/api/fai/generate-pdf', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -168,7 +168,7 @@ Quality Team`
     }
 
     // First fetch the complete data to get orderId
-    const dataResponse = await fetch(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+    const dataResponse = await fetch(`http://localhost:8086/api/public/json-data/${id}`);
     const dataResult = await dataResponse.json();
     
     if (!dataResult.success) {
@@ -178,7 +178,7 @@ Quality Team`
     const completeData = dataResult.data;
     const orderId = completeData.orderId; // This is the actual orderId from database
 
-    const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/fai/send-email', {
+    const response = await fetch('http://localhost:8086/api/fai/send-email', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -294,7 +294,7 @@ Quality Team`
             {/* Left side - Logo */}
             <div className="w-1/4 border-r-2 border-gray-800 flex items-center justify-center h-14 p-0">
               <img
-                src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+                src={dynamicLogo || 'http://localhost:8086/api/logo'}
                 alt="Company Logo"
                 className="h-14 w-auto"
                 crossOrigin="anonymous"

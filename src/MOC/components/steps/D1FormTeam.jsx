@@ -24,7 +24,7 @@
 //       if (!eventId) return;
 
 //       try {
-//         const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data");
+//         const res = await axios.get("http://localhost:8086/api/public/json-data");
 //         const existing = res.data.data.find(d => {
 //           try {
 //             const content = JSON.parse(d.jsonContent);
@@ -95,11 +95,11 @@
 
 //     if (recordId) {
 //       // Update existing record via PUT
-//       await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${recordId}`, payload);
+//       await axios.put(`http://localhost:8086/api/public/json-data/${recordId}`, payload);
 //       alert("D1 form updated successfully!");
 //     } else {
 //       // Create new record via POST
-//       const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data", payload);
+//       const res = await axios.post("http://localhost:8086/api/public/json-data", payload);
 //       if (res.data?.id) setRecordId(res.data.id);
 //       alert("D1 form saved successfully!");
 //     }

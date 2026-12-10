@@ -1,8 +1,10 @@
 // src/components/NotificationControl.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle, XCircle, Clock, X } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, X, Database } from 'lucide-react';
 import axios from 'axios';
+import SockJS from 'sockjs-client';
+import { Client } from '@stomp/stompjs';
 import { jsonDataApi } from '../components/services/api.jsx';
 import { useAuth } from '../components/context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -11,9 +13,12 @@ import { getActiveNotificationReminders } from './services/api'; // ✅ NEW IMPO
 const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
   const navigate = useNavigate();
   const { isHOD, isInitiator } = useAuth();
+  const isSupervisorUser =
+    user?.role === 'SITE_SUPERVISOR' || user?.field === 'site-supervisor';
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const prevIsOpenRef = useRef(isOpen);
+  const [sapLiveRefreshTick, setSapLiveRefreshTick] = useState(0);
 
   // ===============================
   // 🧠 Utility Helpers
@@ -84,7 +89,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
 
       try {
         // -------- Fetch D0 Events --------
-        const eightDRes = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data?t=${Date.now()}`);
+        const eightDRes = await axios.get(`http://localhost:8086/api/eightd/data?t=${Date.now()}`);
         const eightDEvents = eightDRes.data?.success && Array.isArray(eightDRes.data.data)
           ? eightDRes.data.data
           : [];
@@ -265,6 +270,30 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
           });
         }
 
+        // -------- Site Supervisor: Live SAP Order Release Notifications --------
+        if (isSupervisorUser) {
+          try {
+            const sapRes = await axios.get('http://localhost:8086/api/sap/notifications?unreadOnly=true');
+            const sapList = sapRes.data?.success && Array.isArray(sapRes.data.notifications)
+              ? sapRes.data.notifications
+              : [];
+            sapList.forEach((sn) => {
+              notifs.push({
+                id: `sap-rel-${sn.id}`,
+                sapNotifId: sn.id,
+                type: 'sap-release',
+                productionOrder: sn.productionOrder,
+                changeTitle: `${sn.productionOrder} — ${sn.materialDescription || sn.material} (${sn.quantity} ${sn.unit || 'EA'})`,
+                status: 'pending',
+                createdAt: sn.createdAt || new Date().toISOString(),
+                navigateTo: '/dashboard/renewsys',
+              });
+            });
+          } catch (sapErr) {
+            console.warn('Failed to fetch SAP notifications for bell:', sapErr?.message);
+          }
+        }
+
         // Sort by newest first
         notifs.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         setNotifications(notifs);
@@ -280,7 +309,31 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
 
     fetchNotifications();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isHOD, isInitiator, isOpen, onCountUpdate]);
+  }, [user, isHOD, isInitiator, isSupervisorUser, isOpen, sapLiveRefreshTick, onCountUpdate]);
+
+  // Real-time WebSocket subscription so Navbar Bell badge updates when SAP releases an order
+  useEffect(() => {
+    if (!isSupervisorUser) return;
+    let client = null;
+    try {
+      const socket = new SockJS('http://localhost:8086/ws');
+      client = new Client({
+        webSocketFactory: () => socket,
+        reconnectDelay: 5000,
+        onConnect: () => {
+          client.subscribe('/topic/sap-notifications', () => {
+            setSapLiveRefreshTick((t) => t + 1);
+          });
+        },
+      });
+      client.activate();
+    } catch {
+      // ignore fallback
+    }
+    return () => {
+      if (client) client.deactivate();
+    };
+  }, [isSupervisorUser]);
 
   // ===============================
   // 👁️ Mark viewed for Initiator WHEN PANEL CLOSES
@@ -299,7 +352,15 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
   // ===============================
   // 🧭 Handle Click
   // ===============================
-  const handleNotificationClick = (notif) => {
+  const handleNotificationClick = async (notif) => {
+    if (notif.type === 'sap-release' && notif.sapNotifId) {
+      try {
+        await axios.post(`http://localhost:8086/api/sap/notifications/${notif.sapNotifId}/read`);
+        setSapLiveRefreshTick((t) => t + 1);
+      } catch {
+        // ignore
+      }
+    }
     onClose();
     if (notif.navigateTo) {
       navigate(notif.navigateTo);
@@ -313,6 +374,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
   // 🧱 UI Helpers
   // ===============================
   const getIcon = (status, type) => {
+    if (type === 'sap-release') return <Database className="text-indigo-600" />;
     if (type === 'gel-content-ready') return <Clock className="text-blue-500" />;
     if (status === 'approved' || status === 'in progress') return <CheckCircle className="text-green-500" />;
     if (status === 'rejected') return <XCircle className="text-red-500" />;
@@ -320,7 +382,9 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
   };
 
   const getMessage = (n) => {
-    if (n.type === 'd0') {
+    if (n.type === 'sap-release') {
+      return 'New SAP Production Order Released — Ready to Assign';
+    } else if (n.type === 'd0') {
       if (n.status === 'pending') return 'Pending approval for D0';
       if (n.status === 'in progress') return 'HOD approved your D0 form, you may proceed to next steps';
       if (n.status === 'rejected') return 'HOD rejected your D0 form - please revise and resubmit';

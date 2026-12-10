@@ -248,6 +248,18 @@ const AuthRouter = () => {
         }
       />
 
+      {/* User Profile & Laptop Face Biometric Settings */}
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute requireAuth={true}>
+            <Navbar user={user} onLogout={logout}>
+              <MOCProfile user={user} />
+            </Navbar>
+          </ProtectedRoute>
+        }
+      />
+
       {/* ✅ NEW: LINE-BASED DASHBOARDS */}
       {/* // ✅ UPDATED: Site Supervisor Route - Redirect directly to OperatorDashboard */}
 <Route

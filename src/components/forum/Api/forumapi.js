@@ -2,7 +2,7 @@
 import axios from "axios";
 
 const forumApi = axios.create({
-  baseURL: "https://qsutrarmsclm.hub.swajyot.co.in:8472/api",
+  baseURL: "http://localhost:8086/api",
   headers: { "Content-Type": "application/json" },
 });
 
@@ -55,7 +55,7 @@ export const uploadForumAttachment = (groupId, file) => {
 
 // ===== EXISTING MAIN FORUM APIS (UNCHANGED) =====
 export const sendCallNotification = async (groupId, action, caller, callerName, targetUser = null) => {
-  const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/forum/call-notification', {
+  const response = await fetch('http://localhost:8086/api/forum/call-notification', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ groupId, action, caller, callerName, targetUser, timestamp: new Date().toISOString() }),
@@ -65,7 +65,7 @@ export const sendCallNotification = async (groupId, action, caller, callerName, 
 };
 
 export const checkActiveCalls = async (groupId) => {
-  const response = await fetch(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/forum/active-calls?groupId=${groupId}`);
+  const response = await fetch(`http://localhost:8086/api/forum/active-calls?groupId=${groupId}`);
   if (!response.ok) throw new Error('Failed to check active calls');
   return await response.json();
 };
@@ -118,3 +118,63 @@ export const checkGroupMembership = (groupId, userEmail) => {
     params: { userEmail }
   }).then(r => r.data);
 };
+
+// Delete Post API
+export const deleteForumPost = (postId, requester) => {
+  return forumApi.delete(`/forum/posts/${postId}`, {
+    params: { requester }
+  }).then(r => r.data);
+};
+
+// Transcribe audio using backend Whisper/OpenAI/Groq service
+export const transcribeAudio = async (audioBlob) => {
+  const formData = new FormData();
+  formData.append('file', audioBlob, `voice-${Date.now()}.wav`);
+  const res = await forumApi.post('/forum/transcribe', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
+};
+
+// Quoted Reply Helpers (Interoperable with RenPPC-Mobile)
+export function encodeReplyContent(replyToPost, text) {
+  if (!replyToPost) return text;
+  const author = replyToPost.createdByName || replyToPost.createdBy || "Unknown";
+  let summary = replyToPost.content || "";
+  if (typeof summary === "string" && summary.startsWith("REPLY::")) {
+    const dec = decodeReplyMessage(summary);
+    if (dec) summary = dec.text;
+  }
+  if (!summary || !summary.trim()) {
+    const firstAtt = replyToPost.attachments?.[0];
+    summary = firstAtt ? (firstAtt.fileName || firstAtt.attachmentType || "Attachment") : "Message";
+  }
+  const payload = {
+    author: String(author),
+    text: String(summary).trim().replace(/\s+/g, " ").slice(0, 120),
+    type: String(replyToPost.messageType || "TEXT").toUpperCase(),
+    postKey: String(replyToPost.id || replyToPost.postId || ""),
+  };
+  return `REPLY::${JSON.stringify(payload)}\n${text}`;
+}
+
+export function decodeReplyMessage(text) {
+  if (!text || typeof text !== "string" || !text.startsWith("REPLY::")) return null;
+  const firstBreak = text.indexOf("\n");
+  const payloadText = firstBreak >= 0 ? text.slice(7, firstBreak) : text.slice(7);
+  try {
+    const parsed = JSON.parse(payloadText);
+    if (!parsed.author || !parsed.text) return null;
+    return {
+      reply: {
+        author: String(parsed.author),
+        text: String(parsed.text),
+        type: parsed.type ? String(parsed.type) : "TEXT",
+        postKey: parsed.postKey ? String(parsed.postKey) : "",
+      },
+      text: firstBreak >= 0 ? text.slice(firstBreak + 1) : "",
+    };
+  } catch {
+    return null;
+  }
+}

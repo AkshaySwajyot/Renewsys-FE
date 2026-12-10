@@ -43,7 +43,7 @@ export default function CalendarToolbar({
         break
       default:
         return
-    }
+    } 
     
     onNavigate(newDate)
   }
@@ -156,7 +156,7 @@ export default function CalendarToolbar({
               </button>
             </div>
           )}
-
+ 
           {/* View Selector - Filtered based on role */}
           <div className="flex items-center border border-gray-300 rounded-lg">
             {availableViews.map((viewType) => (
@@ -178,3 +178,4 @@ export default function CalendarToolbar({
     </div>
   )
 }
+  

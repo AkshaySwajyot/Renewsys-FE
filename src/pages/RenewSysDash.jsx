@@ -156,7 +156,7 @@ export default function RenewSysDashboard() {
     const fetchAllInspections = async () => {
       try {
         setLoadingAnalytics(true);
-        const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data");
+        const res = await axios.get("http://localhost:8086/api/public/json-data");
         if (res.data.success) {
           const allData = res.data.data
             .map((item) => {
@@ -320,7 +320,7 @@ const handleCheckIn = (form) => {
     if (!selectedFormType) return;
     try {
       setIsLoading(true);
-      const res = await axios.get("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data");
+      const res = await axios.get("http://localhost:8086/api/public/json-data");
       if (res.data.success) {
         let allData = res.data.data;
         

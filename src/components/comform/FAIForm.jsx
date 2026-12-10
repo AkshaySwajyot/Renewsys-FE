@@ -120,7 +120,7 @@ const FAIForm = () => {
   const loadExistingInspection = async (id) => {
     try {
       setLoading(true);
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
       
       if (response.data.success) {
         const serverData = response.data.data;
@@ -483,9 +483,9 @@ const validateNumericInput = (value) => {
 
       let response;
       if (isEdit && inspectionId) {
-        response = await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}`, reportPayload);
+        response = await axios.put(`http://localhost:8086/api/public/json-data/${inspectionId}`, reportPayload);
       } else {
-        response = await axios.post('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data', reportPayload);
+        response = await axios.post('http://localhost:8086/api/public/json-data', reportPayload);
       }
       
       if (response.data.success) {

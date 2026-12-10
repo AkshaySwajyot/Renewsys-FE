@@ -40,7 +40,7 @@
 //   const [drawerOpen, setDrawerOpen] = useState(false);
 //   const [submitted, setSubmitted] = useState(false);
 
-//   const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data";
+//   const API_URL = "http://localhost:8086/api/public/json-data";
 
 //   // ---------------- Initialize from parent rows (only on mount) ----------------
 //   useEffect(() => {

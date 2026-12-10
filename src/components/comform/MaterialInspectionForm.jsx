@@ -224,7 +224,7 @@ export default function MaterialInspectionForm({ onClose, editInspectionId }) {
   useEffect(() => {
     const fetchLogo = async () => {
       try {
-        const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo');
+        const response = await fetch('http://localhost:8086/api/logo');
         if (response.ok) {
           const blob = await response.blob();
           setDynamicLogo(URL.createObjectURL(blob));
@@ -262,7 +262,7 @@ export default function MaterialInspectionForm({ onClose, editInspectionId }) {
   const loadExistingInspection = async (id) => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${id}`);
+      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
       if (response.data.success) {
         const existingData = JSON.parse(response.data.data.jsonContent);
         setFormData(prev => ({
@@ -395,13 +395,13 @@ export default function MaterialInspectionForm({ onClose, editInspectionId }) {
       startTime: now.toISOString(),
       formName: "Material Inspection Report For EPE Encapsulant",
       initiatorSignature: userObj?.id
-        ? `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${userObj.id}/signature`
+        ? `http://localhost:8086/api/users/${userObj.id}/signature`
         : null,
       status: "OPEN"
     };
     try {
       setIsLoading(true);
-      const res = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data", payload);
+      const res = await axios.post("http://localhost:8086/api/public/json-data", payload);
       if (res.data.success) {
         const id = res.data.data.id;
         setInspectionId(id);
@@ -434,7 +434,7 @@ export default function MaterialInspectionForm({ onClose, editInspectionId }) {
     }
     try {
       setIsLoading(true);
-      const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}/rows`, {
+      const response = await axios.post(`http://localhost:8086/api/public/json-data/${inspectionId}/rows`, {
         rows: { [sn]: { actual: actual.trim(), remarks: remarks.trim() } }
       });
       if (response.data.success) {
@@ -473,7 +473,7 @@ export default function MaterialInspectionForm({ onClose, editInspectionId }) {
   const handleProceedAfterEmail = async () => {
     try {
       setIsLoading(true);
-      const response = await axios.post(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data/${inspectionId}/rows`, {
+      const response = await axios.post(`http://localhost:8086/api/public/json-data/${inspectionId}/rows`, {
         status: "SUBMITTED"
       });
       if (response.data.success) {
@@ -631,7 +631,7 @@ CONSERV E2P 360     CONSERV E2P UVT
             <div className="h-3 bg-[linear-gradient(90deg,#4BB662,#F7931E,#4BB662_100%)]"></div>
             <div className="bg-[linear-gradient(#0096D6,#003B82_0%,#0096D6_40%,#0096D6_100%)] text-center py-5 flex justify-center items-center gap-4 border-b border-gray-300 rounded-t-2xl relative">
               <img
-                src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+                src={dynamicLogo || 'http://localhost:8086/api/logo'}
                 alt="Company Logo"
                 onError={(e) => (e.target.src = '')}
                 className="absolute left-6 top-1/2 transform -translate-y-1/2 h-16 w-auto"
@@ -996,7 +996,7 @@ CONSERV E2P 360     CONSERV E2P UVT
                 <div className="grid grid-cols-[1fr_2.5fr_1.2fr] divide-x divide-black">
                   <div className="p-1 flex justify-center">
                     <img
-                      src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+                      src={dynamicLogo || 'http://localhost:8086/api/logo'}
                       alt="Logo"
                       className="h-16 object-contain"
                       onError={(e) => (e.target.src = '')}
@@ -1162,7 +1162,7 @@ CONSERV E2P 360     CONSERV E2P UVT
                 <div className="grid grid-cols-[1fr_2.5fr_1.2fr] divide-x divide-black">
                   <div className="p-1 flex justify-center">
                     <img
-                      src={dynamicLogo || 'https://qsutrarmsclm.hub.swajyot.co.in:8472/api/logo'}
+                      src={dynamicLogo || 'http://localhost:8086/api/logo'}
                       alt="Logo"
                       className="h-16 object-contain"
                       onError={(e) => (e.target.src = '')}

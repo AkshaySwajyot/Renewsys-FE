@@ -63,13 +63,13 @@ const UserFormModal = ({ onClose, onSubmit, defaultValues = null, isEdit = false
 
   const [signaturePreview, setSignaturePreview] = useState(
     safeDefaultValues.signaturePath
-      ? `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${safeDefaultValues.id}/signature`
+      ? `http://localhost:8086/api/users/${safeDefaultValues.id}/signature`
       : safeDefaultValues.signature || null
   );
 
   const [profilePhotoPreview, setProfilePhotoPreview] = useState(
     safeDefaultValues.profilePhotoPath
-      ? `https://qsutrarmsclm.hub.swajyot.co.in:8472/api/users/${safeDefaultValues.id}/profile-photo`
+      ? `http://localhost:8086/api/users/${safeDefaultValues.id}/profile-photo`
       : safeDefaultValues.profilePhoto || null
   );
 

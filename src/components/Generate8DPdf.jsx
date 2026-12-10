@@ -45,7 +45,7 @@ export default function Generate8DPdf({ title, formData, eventId }) {
       let hasResponded = false;
       
       // Call backend API
-      const response = await fetch("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/generate-pdf", {
+      const response = await fetch("http://localhost:8086/api/eightd/generate-pdf", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

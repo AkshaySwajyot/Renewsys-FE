@@ -92,7 +92,7 @@ export default function D0PlanContain({ eventId = null, updateParent }) {
   const [loading, setLoading] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
-  const API_BASE_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472";
+  const API_BASE_URL = "http://localhost:8086";
   const API_URL_JSON = `${API_BASE_URL}/api/eightd/data`;
 
   // Fetch existing data
@@ -403,7 +403,7 @@ if (allMembers.length > 0 && (user?.role === "MASTER" || user?.role === "ADMIN" 
     console.log('🎯 Creating 8D forum group for event:', formData.eventNo);
     
     // DIRECT CALL to 8D forum backend
-    const response = await fetch('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/forum/8d/groups', {
+    const response = await fetch('http://localhost:8086/api/forum/8d/groups', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(eightDGroupData)

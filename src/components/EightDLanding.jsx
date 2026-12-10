@@ -89,9 +89,9 @@ export default function EightDLanding() {
 
       let response;
       if (eventNo) {
-        response = await axios.put(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventNo}`, formDataToSend);
+        response = await axios.put(`http://localhost:8086/api/eightd/data/${eventNo}`, formDataToSend);
       } else {
-        response = await axios.post("https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data", formDataToSend);
+        response = await axios.post("http://localhost:8086/api/eightd/data", formDataToSend);
       }
 
       if (response?.data?.success) {
@@ -175,7 +175,7 @@ export default function EightDLanding() {
       if (!eventNo) return;
 
       try {
-        const response = await axios.get(`https://qsutrarmsclm.hub.swajyot.co.in:8472/api/eightd/data/${eventNo}`);
+        const response = await axios.get(`http://localhost:8086/api/eightd/data/${eventNo}`);
         if (response.data?.success && response.data.data?.content) {
           const content = response.data.data.content;
           const loadedData = {};

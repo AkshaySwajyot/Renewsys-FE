@@ -6,7 +6,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D6Implementation({ eventId = null, updateParent }) {
-  const API_URL = "https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data";
+  const API_URL = "http://localhost:8086/api/public/json-data";
 
   // Default date/time in YYYY-MM-DDTHH:MM
   const defaultDateTime = new Date().toISOString().slice(0, 16);

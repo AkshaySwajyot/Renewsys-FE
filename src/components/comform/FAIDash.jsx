@@ -62,7 +62,7 @@ const FAIDash = () => {
   const loadReports = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('https://qsutrarmsclm.hub.swajyot.co.in:8472/api/public/json-data');
+      const response = await axios.get('http://localhost:8086/api/public/json-data');
       
       if (response.data.success) {
         console.log('Raw API response:', response.data.data); // Debug log

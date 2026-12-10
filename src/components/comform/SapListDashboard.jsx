@@ -86,7 +86,7 @@ const SapListDashboard = ({ onClose, onAssignOrder, workOrders = [] }) => {
       setOrders([]);
       setErrorMessage(
         err.response?.data?.message ||
-          'Failed to connect to Renewsys Backend (8086) or SAP Backend (8080).'
+          'Failed to connect to Renewsys Backend or SAP Backend.'
       );
     } finally {
       setLoading(false);

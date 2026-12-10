@@ -172,7 +172,9 @@ export default function OperatorDashboard() {
   const userField = user?.field || '';
   const userRole = user?.role || '';
   const userEmailLower = (user?.email || "").toLowerCase();
-  const isSupervisor = userField === 'site-supervisor';
+  const isSupervisor =
+    userField?.toLowerCase() === 'site-supervisor' ||
+    userRole?.toUpperCase() === 'SITE_SUPERVISOR';
   const userLine = isSupervisor ? 'SITE_SUPERVISOR' : userField.toUpperCase();
 
   // === SAP Assignment State ===
@@ -227,9 +229,15 @@ const handleAssignFromNotification = async (notif) => {
       await dismissSapNotification(notif.id);
       setSapAssignmentData(res.data.data);
       setShowSapAssignmentForm(true);
+    } else {
+      alert(res.data?.message || `Unable to load SAP details for order ${po}. Check SAP connectivity.`);
     }
   } catch (err) {
     console.error('Failed to open SAP order from notification:', err);
+    alert(
+      err.response?.data?.message ||
+        `Unable to fetch order ${po} from SAP server. Ensure Renewsys Backend is updated and connected to SAP.`
+    );
   }
 };
 

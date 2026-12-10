@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   RefreshCw,
@@ -383,7 +384,7 @@ const ensureGroupExists = async () => {
 
     console.log('📦 [FORUM] Creating/verifying 8D group:', requestBody);
 
-    const response = await fetch('http://localhost:8086/api/forum/8d/groups', {
+    const response = await fetch(`${API_ORIGIN}/api/forum/8d/groups`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(requestBody)

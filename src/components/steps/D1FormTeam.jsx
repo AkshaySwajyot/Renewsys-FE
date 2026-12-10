@@ -1,4 +1,5 @@
 // src/components/steps/D1FormTeam.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import {
   Users,
@@ -59,7 +60,7 @@ export default function D1FormTeam({ eventId, updateParent }) {
       setLoading(true);
       try {
         console.log("Fetching D1 data for eventId:", eventId);
-        const res = await axios.get(`http://localhost:8086/api/eightd/data/${eventId}`);
+        const res = await axios.get(`${API_ORIGIN}/api/eightd/data/${eventId}`);
         
         // Debug the response
         debugApiResponse(res);
@@ -303,12 +304,12 @@ export default function D1FormTeam({ eventId, updateParent }) {
       
       if (recordId) {
         const eventNo = rows[0].eventId || recordId;
-        await axios.put(`http://localhost:8086/api/eightd/data/${eventNo}`, formData, {
+        await axios.put(`${API_ORIGIN}/api/eightd/data/${eventNo}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         alert("D1 form updated successfully!");
       } else {
-        const res = await axios.post("http://localhost:8086/api/eightd/data", formData, {
+        const res = await axios.post(`${API_ORIGIN}/api/eightd/data`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
         if (res.data?.data?.id) {

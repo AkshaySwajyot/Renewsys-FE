@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState } from 'react';
 import axios from 'axios';
 
@@ -33,7 +34,7 @@ const EmailModal = ({ isOpen, onClose, formId, onSuccess }) => {
       const userName = user?.name;
 
       const response = await axios.post(
-        `http://localhost:8086/api/inspection-forms/${formId}/email-pdf/${userName}`,
+        `${API_ORIGIN}/api/inspection-forms/${formId}/email-pdf/${userName}`,
         emailData,
         {
           headers: {

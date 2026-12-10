@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState, useEffect, lazy, Suspense } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
@@ -156,7 +157,7 @@ export default function RenewSysDashboard() {
     const fetchAllInspections = async () => {
       try {
         setLoadingAnalytics(true);
-        const res = await axios.get("http://localhost:8086/api/public/json-data");
+        const res = await axios.get(`${API_ORIGIN}/api/public/json-data`);
         if (res.data.success) {
           const allData = res.data.data
             .map((item) => {
@@ -320,7 +321,7 @@ const handleCheckIn = (form) => {
     if (!selectedFormType) return;
     try {
       setIsLoading(true);
-      const res = await axios.get("http://localhost:8086/api/public/json-data");
+      const res = await axios.get(`${API_ORIGIN}/api/public/json-data`);
       if (res.data.success) {
         let allData = res.data.data;
         

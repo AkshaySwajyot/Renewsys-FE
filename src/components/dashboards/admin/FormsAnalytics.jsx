@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { 
   FaChartLine, 
@@ -30,7 +31,7 @@ import {
 } from 'recharts';
 
 // Updated API service for coating inspection reports
-const API_BASE_URL = 'http://localhost:8086';
+const API_BASE_URL = API_ORIGIN;
 
 const coatingInspectionAPI = {
   // Get comprehensive analytics

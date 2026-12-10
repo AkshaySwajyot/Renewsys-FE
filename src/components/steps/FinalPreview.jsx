@@ -1,4 +1,5 @@
 // src/components/steps/FinalPreview.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -161,8 +162,8 @@ export default function FinalPreview({ eventId, isHOD = false }) {
       try {
         setLoading(true);
         const [eventRes, filesRes] = await Promise.all([
-          axios.get(`http://localhost:8086/api/eightd/data/${eventId}`),
-          axios.get(`http://localhost:8086/api/eightd/data/${eventId}/files`),
+          axios.get(`${API_ORIGIN}/api/eightd/data/${eventId}`),
+          axios.get(`${API_ORIGIN}/api/eightd/data/${eventId}/files`),
         ]);
         if (eventRes.data.success && eventRes.data.data) {
           setEventData(eventRes.data.data);
@@ -248,7 +249,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
       formDataToSend.append('jsonContent', JSON.stringify(jsonPayload));
 
       const res = await axios.put(
-        `http://localhost:8086/api/eightd/data/${eventId}`, 
+        `${API_ORIGIN}/api/eightd/data/${eventId}`, 
         formDataToSend,
         {
           headers: { 
@@ -321,7 +322,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
 
   const handleFileClick = async (fileId, mimeType, fileName) => {
     try {
-      const res = await axios.get(`http://localhost:8086/api/files/${fileId}`, {
+      const res = await axios.get(`${API_ORIGIN}/api/files/${fileId}`, {
         responseType: 'blob',
       });
       const url = URL.createObjectURL(res.data);
@@ -348,7 +349,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
     try {
       setApproving(true);
       const user = JSON.parse(localStorage.getItem('user'));
-      const res = await axios.post(`http://localhost:8086/api/eightd/approve/${eventId}`, {
+      const res = await axios.post(`${API_ORIGIN}/api/eightd/approve/${eventId}`, {
         userEmail: user.email,
         comment: approvalComment.trim()
       });
@@ -370,7 +371,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
     try {
       setRejecting(true);
       const user = JSON.parse(localStorage.getItem('user'));
-      const res = await axios.post(`http://localhost:8086/api/eightd/reject/${eventId}`, {
+      const res = await axios.post(`${API_ORIGIN}/api/eightd/reject/${eventId}`, {
         userEmail: user.email,
         comment: approvalComment.trim()
       });
@@ -680,7 +681,7 @@ export default function FinalPreview({ eventId, isHOD = false }) {
                       >
                         {file.fileType === "IMAGE" ? (
                           <img
-                            src={`http://localhost:8086/api/files/${file.id}`}
+                            src={`${API_ORIGIN}/api/files/${file.id}`}
                             alt={file.fileName}
                             className="w-full h-20 sm:h-24 object-cover"
                             onError={(e) => {

@@ -1,4 +1,5 @@
 // src/components/TTFProductionView.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import logo from "../../assets/RenewsysLogo.png";
@@ -47,7 +48,7 @@ const TTFProductionView = ({ date, onClose }) => {
         const defaultGroups = createDefaultGroups();
         
         // Use the correct endpoint from your backend that supports shift filtering
-        const url = `http://localhost:8086/api/public/ttf/by-date-shift?date=${selectedDate}&shift=${selectedShift}`;
+        const url = `${API_ORIGIN}/api/public/ttf/by-date-shift?date=${selectedDate}&shift=${selectedShift}`;
         const res = await axios.get(url);
 
         if (res.data && Array.isArray(res.data)) {
@@ -110,7 +111,7 @@ const TTFProductionView = ({ date, onClose }) => {
     const fetchWeights = async () => {
       try {
         // Fetch both day and night weights regardless of selected shift
-        const res = await axios.get("http://localhost:8086/api/public/ttf/json-data/weight-summary", {
+        const res = await axios.get(`${API_ORIGIN}/api/public/ttf/json-data/weight-summary`, {
           params: { date: selectedDate },
         });
 

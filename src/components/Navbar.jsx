@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -111,7 +112,7 @@ const Navbar = ({ user, onLogout, children }) => {
             >
               {user?.id ? (
                 <img
-                  src={`http://localhost:8086/api/users/${user.id}/profile-photo`}
+                  src={`${API_ORIGIN}/api/users/${user.id}/profile-photo`}
                   alt="User Avatar"
                   className="w-10 h-10 object-cover"
                   onError={e => { e.target.onerror = null; e.target.style.display = 'none'; }}

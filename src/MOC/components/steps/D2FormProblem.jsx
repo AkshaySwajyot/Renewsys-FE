@@ -1,4 +1,5 @@
 // src/components/steps/D2FormProblem.jsx
+import { API_ORIGIN } from '../../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import {
   FileText,
@@ -14,7 +15,7 @@ import "tippy.js/dist/tippy.css";
 import axios from "axios";
 
 export default function D2FormProblem({ eventId }) {
-  const API_URL = "http://localhost:8086/api/public/json-data";
+  const API_URL = `${API_ORIGIN}/api/public/json-data`;
   const LOCAL_STORAGE_KEY = eventId ? `d2-event-${eventId}` : "d2-new-event";
 
   const [formData, setFormData] = useState({

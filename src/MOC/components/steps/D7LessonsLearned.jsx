@@ -1,4 +1,5 @@
 // src/components/steps/D7LessonsLearned.jsx
+import { API_ORIGIN } from '../../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { Lightbulb, Info } from "lucide-react";
@@ -6,7 +7,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D7LessonsLearned({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/public/json-data";
+  const API_URL = `${API_ORIGIN}/api/public/json-data`;
 
   const [formData, setFormData] = useState({
     additionalMeasuresNeeded: "No",

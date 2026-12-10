@@ -1,8 +1,9 @@
 // src/components/forum/Api/forumapi.js
+import { API_ORIGIN } from '../../../config/apiConfig';
 import axios from "axios";
 
 const forumApi = axios.create({
-  baseURL: "http://localhost:8086/api",
+  baseURL: `${API_ORIGIN}/api`,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -55,7 +56,7 @@ export const uploadForumAttachment = (groupId, file) => {
 
 // ===== EXISTING MAIN FORUM APIS (UNCHANGED) =====
 export const sendCallNotification = async (groupId, action, caller, callerName, targetUser = null) => {
-  const response = await fetch('http://localhost:8086/api/forum/call-notification', {
+  const response = await fetch(`${API_ORIGIN}/api/forum/call-notification`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ groupId, action, caller, callerName, targetUser, timestamp: new Date().toISOString() }),
@@ -65,7 +66,7 @@ export const sendCallNotification = async (groupId, action, caller, callerName, 
 };
 
 export const checkActiveCalls = async (groupId) => {
-  const response = await fetch(`http://localhost:8086/api/forum/active-calls?groupId=${groupId}`);
+  const response = await fetch(`${API_ORIGIN}/api/forum/active-calls?groupId=${groupId}`);
   if (!response.ok) throw new Error('Failed to check active calls');
   return await response.json();
 };

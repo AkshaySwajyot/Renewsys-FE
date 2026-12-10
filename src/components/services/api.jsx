@@ -1,19 +1,22 @@
 // api.js - Centralized API service module
 import axios from 'axios';
+import { API_ORIGIN, rewriteApiUrl } from '../../config/apiConfig';
 
 const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || (typeof process !== 'undefined' ? process.env?.VITE_API_BASE_URL : '')) || '';
 
 // Create an axios instance with default configurations
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_BASE_URL ? rewriteApiUrl(API_BASE_URL) : '',
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Lightweight logging to surface networking issues clearly in console
+// Lightweight logging + dynamic URL rewrite for local dev vs deployed HTTPS backend
 apiClient.interceptors.request.use((config) => {
   try {
+    if (config.url) config.url = rewriteApiUrl(config.url);
+    if (config.baseURL) config.baseURL = rewriteApiUrl(config.baseURL);
     const fullUrl = `${config.baseURL || ''}${config.url || ''}`;
     console.debug('[api] request', config.method, fullUrl);
   } catch (_) { }
@@ -57,7 +60,7 @@ export const authAPI = {
         deviceInfo,
       };
 
-      const response = await apiClient.post('http://localhost:8086/api/users/login', jsonPayload, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/users/login`, jsonPayload, {
         headers: { 'Content-Type': 'application/json' },
       });
       return response.data;
@@ -69,7 +72,7 @@ export const authAPI = {
   logout: async (userId, sessionId) => {
     try {
       if (!userId) return null;
-      const response = await apiClient.post('http://localhost:8086/api/users/logout', {
+      const response = await apiClient.post(`${API_ORIGIN}/api/users/logout`, {
         userId,
         sessionId,
       });
@@ -87,7 +90,7 @@ export const authAPI = {
   heartbeat: async (userId, sessionId) => {
     try {
       if (!userId || !sessionId) return null;
-      const response = await apiClient.post('http://localhost:8086/api/users/heartbeat', {
+      const response = await apiClient.post(`${API_ORIGIN}/api/users/heartbeat`, {
         userId,
         sessionId,
       });
@@ -99,7 +102,7 @@ export const authAPI = {
 
   getCurrentUser: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/users/me');
+      const response = await apiClient.get(`${API_ORIGIN}/api/users/me`);
       return response.data;
     } catch (error) {
       throw error;
@@ -111,7 +114,7 @@ export const authAPI = {
 export const inspectionFormAPI = {
   getAllForms: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/inspection-forms');
+      const response = await apiClient.get(`${API_ORIGIN}/api/inspection-forms`);
       return response.data;
     } catch (error) {
       throw error;
@@ -120,7 +123,7 @@ export const inspectionFormAPI = {
 
   getFormById: async (id) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/${id}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/inspection-forms/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -129,7 +132,7 @@ export const inspectionFormAPI = {
 
   getFormsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/status/${status}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/inspection-forms/status/${status}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -138,7 +141,7 @@ export const inspectionFormAPI = {
 
   getFormsBySubmitter: async (submitter) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/submitter/${submitter}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/inspection-forms/submitter/${submitter}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -147,7 +150,7 @@ export const inspectionFormAPI = {
 
   createForm: async (formData) => {
     try {
-      const response = await apiClient.post('http://localhost:8086/api/inspection-forms', formData);
+      const response = await apiClient.post(`${API_ORIGIN}/api/inspection-forms`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -156,7 +159,7 @@ export const inspectionFormAPI = {
 
   updateForm: async (id, formData) => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/inspection-forms/${id}`, formData);
+      const response = await apiClient.put(`${API_ORIGIN}/api/inspection-forms/${id}`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -165,7 +168,7 @@ export const inspectionFormAPI = {
 
   submitForm: async (id, submittedBy) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/submit`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/inspection-forms/${id}/submit`, null, {
         params: { submittedBy },
       });
       return response.data;
@@ -176,7 +179,7 @@ export const inspectionFormAPI = {
 
   approveForm: async (id, reviewedBy, comments = '') => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/approve`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/inspection-forms/${id}/approve`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -187,7 +190,7 @@ export const inspectionFormAPI = {
 
   rejectForm: async (id, reviewedBy, comments) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/reject`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/inspection-forms/${id}/reject`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -198,7 +201,7 @@ export const inspectionFormAPI = {
 
   downloadPdf: async (id, username) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/inspection-forms/${id}/pdf/${username}`, {
+      const response = await apiClient.get(`${API_ORIGIN}/api/inspection-forms/${id}/pdf/${username}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' },
       });
@@ -221,7 +224,7 @@ export const inspectionFormAPI = {
 
   sendEmailWithPdf: async (id, emailData) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/inspection-forms/${id}/email-pdf`, emailData);
+      const response = await apiClient.post(`${API_ORIGIN}/api/inspection-forms/${id}/email-pdf`, emailData);
       return response.data;
     } catch (error) {
       console.error('Error sending email:', error);
@@ -235,7 +238,7 @@ export const inspectionFormAPI = {
 export const printingInspectionAPI = {
   getAllReports: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/printing-inspection');
+      const response = await apiClient.get(`${API_ORIGIN}/api/printing-inspection`);
       return response.data;
     } catch (error) {
       throw error;
@@ -244,7 +247,7 @@ export const printingInspectionAPI = {
 
   getReportById: async (id) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/${id}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/printing-inspection/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -253,7 +256,7 @@ export const printingInspectionAPI = {
 
   getReportsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/status`, {
+      const response = await apiClient.get(`${API_ORIGIN}/api/printing-inspection/status`, {
         params: { status }
       });
       return response.data;
@@ -264,7 +267,7 @@ export const printingInspectionAPI = {
 
   createReport: async (reportData) => {
     try {
-      const response = await apiClient.post('http://localhost:8086/api/printing-inspection', reportData);
+      const response = await apiClient.post(`${API_ORIGIN}/api/printing-inspection`, reportData);
       return response.data;
     } catch (error) {
       throw error;
@@ -273,7 +276,7 @@ export const printingInspectionAPI = {
 
   updateReport: async (id, reportData) => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/${id}`, reportData);
+      const response = await apiClient.put(`${API_ORIGIN}/api/printing-inspection/${id}`, reportData);
       return response.data;
     } catch (error) {
       throw error;
@@ -282,7 +285,7 @@ export const printingInspectionAPI = {
 
   submitReport: async (id, userName) => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/submit/${id}`);
+      const response = await apiClient.put(`${API_ORIGIN}/api/printing-inspection/submit/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -291,7 +294,7 @@ export const printingInspectionAPI = {
 
   approveReport: async (id, userName, comments = '') => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/approve/${id}`, null, {
+      const response = await apiClient.put(`${API_ORIGIN}/api/printing-inspection/approve/${id}`, null, {
         params: { comments }
       });
       return response.data;
@@ -302,7 +305,7 @@ export const printingInspectionAPI = {
 
   rejectReport: async (id, userName, comments) => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/printing-inspection/reject/${id}`, null, {
+      const response = await apiClient.put(`${API_ORIGIN}/api/printing-inspection/reject/${id}`, null, {
         params: { comments }
       });
       return response.data;
@@ -313,7 +316,7 @@ export const printingInspectionAPI = {
 
   deleteReport: async (id) => {
     try {
-      await apiClient.delete(`http://localhost:8086/api/printing-inspection/${id}`);
+      await apiClient.delete(`${API_ORIGIN}/api/printing-inspection/${id}`);
       return true;
     } catch (error) {
       throw error;
@@ -322,7 +325,7 @@ export const printingInspectionAPI = {
 
   downloadPdf: async (id, userName) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/printing-inspection/pdf/${id}`, {
+      const response = await apiClient.get(`${API_ORIGIN}/api/printing-inspection/pdf/${id}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' }
       });
@@ -345,7 +348,7 @@ export const printingInspectionAPI = {
 
   getReportSummary: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/printing-inspection/summary');
+      const response = await apiClient.get(`${API_ORIGIN}/api/printing-inspection/summary`);
       return response.data;
     } catch (error) {
       throw error;
@@ -357,7 +360,7 @@ export const printingInspectionAPI = {
 export const lineClearanceAPI = {
   getAllForms: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/line-clearance');
+      const response = await apiClient.get(`${API_ORIGIN}/api/line-clearance`);
       return response.data;
     } catch (error) {
       throw error;
@@ -366,7 +369,7 @@ export const lineClearanceAPI = {
 
   getFormById: async (id) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/${id}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/line-clearance/${id}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -375,7 +378,7 @@ export const lineClearanceAPI = {
 
   getFormsByStatus: async (status) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/status/${status}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/line-clearance/status/${status}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -384,7 +387,7 @@ export const lineClearanceAPI = {
 
   getFormsBySubmitter: async (submitter) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/submitter/${submitter}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/line-clearance/submitter/${submitter}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -393,7 +396,7 @@ export const lineClearanceAPI = {
 
   createForm: async (formData) => {
     try {
-      const response = await apiClient.post('http://localhost:8086/api/line-clearance', formData);
+      const response = await apiClient.post(`${API_ORIGIN}/api/line-clearance`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -402,7 +405,7 @@ export const lineClearanceAPI = {
 
   updateForm: async (id, formData) => {
     try {
-      const response = await apiClient.put(`http://localhost:8086/api/line-clearance/${id}`, formData);
+      const response = await apiClient.put(`${API_ORIGIN}/api/line-clearance/${id}`, formData);
       return response.data;
     } catch (error) {
       throw error;
@@ -411,7 +414,7 @@ export const lineClearanceAPI = {
 
   submitForm: async (id, submittedBy) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/submit`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/line-clearance/${id}/submit`, null, {
         params: { submittedBy },
       });
       return response.data;
@@ -422,7 +425,7 @@ export const lineClearanceAPI = {
 
   approveForm: async (id, reviewedBy, comments = '') => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/approve`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/line-clearance/${id}/approve`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -433,7 +436,7 @@ export const lineClearanceAPI = {
 
   rejectForm: async (id, reviewedBy, comments) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/reject`, null, {
+      const response = await apiClient.post(`${API_ORIGIN}/api/line-clearance/${id}/reject`, null, {
         params: { reviewedBy, comments },
       });
       return response.data;
@@ -444,7 +447,7 @@ export const lineClearanceAPI = {
 
   downloadPdf: async (id, username) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/line-clearance/${id}/pdf/${username}`, {
+      const response = await apiClient.get(`${API_ORIGIN}/api/line-clearance/${id}/pdf/${username}`, {
         responseType: 'blob',
         headers: { 'Accept': 'application/pdf' },
       });
@@ -467,7 +470,7 @@ export const lineClearanceAPI = {
 
   sendEmailWithPdf: async (id, emailData) => {
     try {
-      const response = await apiClient.post(`http://localhost:8086/api/line-clearance/${id}/email-pdf`, emailData);
+      const response = await apiClient.post(`${API_ORIGIN}/api/line-clearance/${id}/email-pdf`, emailData);
       return response.data;
     } catch (error) {
       console.error('Error sending email:', error);
@@ -480,7 +483,7 @@ export const lineClearanceAPI = {
 export const userAPI = {
   getAllUsers: async () => {
     try {
-      const response = await apiClient.get('http://localhost:8086/api/users');
+      const response = await apiClient.get(`${API_ORIGIN}/api/users`);
       return response.data;
     } catch (error) {
       throw error;
@@ -489,7 +492,7 @@ export const userAPI = {
 
   getUsersByRole: async (role) => {
     try {
-      const response = await apiClient.get(`http://localhost:8086/api/users/role/${role}`);
+      const response = await apiClient.get(`${API_ORIGIN}/api/users/role/${role}`);
       return response.data;
     } catch (error) {
       throw error;
@@ -507,13 +510,13 @@ export const authApi = {
 
 export const jsonDataApi = {
   list: async () => {
-    const { data } = await apiClient.get('http://localhost:8086/api/public/json-data');
+    const { data } = await apiClient.get(`${API_ORIGIN}/api/public/json-data`);
     if (data && typeof data === 'object' && 'success' in data) return data;
     return { success: true, data };
   },
-  getById: async (id) => (await apiClient.get(`http://localhost:8086/api/public/json-data/${id}`)).data,
-  save: async (payload) => (await apiClient.post('http://localhost:8086/api/public/json-data', payload)).data,
-  update: async (id, jsonContent) => (await apiClient.put(`http://localhost:8086/api/public/json-data/${id}`, { jsonContent })).data,
+  getById: async (id) => (await apiClient.get(`${API_ORIGIN}/api/public/json-data/${id}`)).data,
+  save: async (payload) => (await apiClient.post(`${API_ORIGIN}/api/public/json-data`, payload)).data,
+  update: async (id, jsonContent) => (await apiClient.put(`${API_ORIGIN}/api/public/json-data/${id}`, { jsonContent })).data,
   upsert: async (id, jsonContent) => {
     let body;
     try {
@@ -522,9 +525,9 @@ export const jsonDataApi = {
     } catch (e) {
       body = { id, jsonContent };
     }
-    return (await apiClient.post('http://localhost:8086/api/public/json-data', body)).data;
+    return (await apiClient.post(`${API_ORIGIN}/api/public/json-data`, body)).data;
   },
-  remove: async (id) => (await apiClient.delete(`http://localhost:8086/api/public/json-data/${id}`)).data,
+  remove: async (id) => (await apiClient.delete(`${API_ORIGIN}/api/public/json-data/${id}`)).data,
 };
 
 export const annexureApi = {

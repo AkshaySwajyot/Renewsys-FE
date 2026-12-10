@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import axios from 'axios';
@@ -89,7 +90,7 @@ const SapSyncDialog = ({
     const fetchLiveOrders = async () => {
       setLoadingLiveOrders(true);
       try {
-        const res = await axios.get('http://localhost:8086/api/sap/live-orders');
+        const res = await axios.get(`${API_ORIGIN}/api/sap/live-orders`);
         if (!active) return;
         const orders = Array.isArray(res.data?.orders) ? res.data.orders : [];
         setLiveSapOrders(orders);
@@ -212,7 +213,7 @@ const SapSyncDialog = ({
         lastSynced: new Date().toISOString()
       };
 
-      const response = await fetch('http://localhost:8086/api/sap/sync-production', {
+      const response = await fetch(`${API_ORIGIN}/api/sap/sync-production`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(sapPayload)

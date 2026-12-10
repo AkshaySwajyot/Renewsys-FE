@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import { getRoleDisplayName, getCanonicalRoleKey, ROLE_AUTOFILL_CREDENTIALS } from '../utils/roleUtils';
 import { apiClient } from './api';
 
@@ -246,7 +247,7 @@ export async function registerLaptopBiometrics({ user, roleValue, password }) {
   // Sync with backend API if user id exists
   if (user.id) {
     try {
-      await apiClient.put(`http://localhost:8086/api/users/${user.id}/face-login`, {
+      await apiClient.put(`${API_ORIGIN}/api/users/${user.id}/face-login`, {
         enabled: true,
         credentialId: credentialIdBase64,
       });
@@ -366,7 +367,7 @@ export async function disableLaptopFace(roleValue, userId) {
 
   if (userId) {
     try {
-      await apiClient.put(`http://localhost:8086/api/users/${userId}/face-login`, {
+      await apiClient.put(`${API_ORIGIN}/api/users/${userId}/face-login`, {
         enabled: false,
         credentialId: null,
       });

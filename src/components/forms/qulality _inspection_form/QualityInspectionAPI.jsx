@@ -1,7 +1,8 @@
+import { API_ORIGIN } from '../../../config/apiConfig';
 import axios from 'axios';
 
 // Base URL for API endpoints
-const API_BASE_URL = 'http://localhost:8086';
+const API_BASE_URL = API_ORIGIN;
 const API_ENDPOINT = `${API_BASE_URL}/api/incoming-quality-reports`;
 
 // Function to handle API errors

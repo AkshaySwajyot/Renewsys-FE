@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState, useRef } from "react";
 import { motion } from "framer-motion";
 import axios from "axios";
@@ -84,7 +85,7 @@ export default function EditFormOperator({ onClose, orderId }) {
   useEffect(() => {
     const fetchLogo = async () => {
       try {
-        const response = await fetch('http://localhost:8086/api/logo');
+        const response = await fetch(`${API_ORIGIN}/api/logo`);
         if (response.ok) {
           const blob = await response.blob();
           setDynamicLogo(URL.createObjectURL(blob));
@@ -128,7 +129,7 @@ export default function EditFormOperator({ onClose, orderId }) {
   const loadExistingInspection = async (id) => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
+      const response = await axios.get(`${API_ORIGIN}/api/public/json-data/${id}`);
       if (response.data.success) {
         const existingData = JSON.parse(response.data.data.jsonContent);
         setOrderData(existingData);
@@ -247,7 +248,7 @@ export default function EditFormOperator({ onClose, orderId }) {
         })
       };
 
-      await axios.put(`http://localhost:8086/api/public/json-data/${orderId}`, {
+      await axios.put(`${API_ORIGIN}/api/public/json-data/${orderId}`, {
         jsonContent: JSON.stringify(updatedJsonContent)
       });
 
@@ -429,7 +430,7 @@ export default function EditFormOperator({ onClose, orderId }) {
         lineContributions: updatedContributions
       };
 
-      await axios.put(`http://localhost:8086/api/public/json-data/${orderId}`, {
+      await axios.put(`${API_ORIGIN}/api/public/json-data/${orderId}`, {
         jsonContent: JSON.stringify(updatedJsonContent)
       });
 
@@ -552,7 +553,7 @@ export default function EditFormOperator({ onClose, orderId }) {
         lineContributions: updatedContributions
       };
 
-      await axios.put(`http://localhost:8086/api/public/json-data/${orderId}`, {
+      await axios.put(`${API_ORIGIN}/api/public/json-data/${orderId}`, {
         jsonContent: JSON.stringify(updatedJsonContent)
       });
 

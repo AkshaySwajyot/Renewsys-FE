@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState } from "react";
 import { MaterialReactTable } from "material-react-table";
 import axios from "axios";
@@ -73,7 +74,7 @@ const lineChartData = [...data]
   const fetchData = async () => {
     try {
       setLoading(true);
-      const url = "http://localhost:8086/api/public/ttf/json-data/merged-all-dates";
+      const url = `${API_ORIGIN}/api/public/ttf/json-data/merged-all-dates`;
       const res = await axios.get(url);
 
       const mapped = res.data.data.map((item) => {

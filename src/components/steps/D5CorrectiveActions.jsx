@@ -1,4 +1,5 @@
 // src/components/steps/D5CorrectiveActions.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -16,7 +17,7 @@ import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
 export default function D5CorrectiveActions({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d5-event-${eventId}` : "d5-new-event";
   const predefinedActions = [
     "Hiring additional staff to reduce workload and improve safety and quality standards.",

@@ -1,4 +1,5 @@
 // src/components/NotificationControl.jsx
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, XCircle, Clock, X, Database } from 'lucide-react';
@@ -89,7 +90,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
 
       try {
         // -------- Fetch D0 Events --------
-        const eightDRes = await axios.get(`http://localhost:8086/api/eightd/data?t=${Date.now()}`);
+        const eightDRes = await axios.get(`${API_ORIGIN}/api/eightd/data?t=${Date.now()}`);
         const eightDEvents = eightDRes.data?.success && Array.isArray(eightDRes.data.data)
           ? eightDRes.data.data
           : [];
@@ -273,7 +274,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
         // -------- Site Supervisor: Live SAP Order Release Notifications --------
         if (isSupervisorUser) {
           try {
-            const sapRes = await axios.get('http://localhost:8086/api/sap/notifications?unreadOnly=true');
+            const sapRes = await axios.get(`${API_ORIGIN}/api/sap/notifications?unreadOnly=true`);
             const sapList = sapRes.data?.success && Array.isArray(sapRes.data.notifications)
               ? sapRes.data.notifications
               : [];
@@ -316,7 +317,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
     if (!isSupervisorUser) return;
     let client = null;
     try {
-      const socket = new SockJS('http://localhost:8086/ws');
+      const socket = new SockJS(`${API_ORIGIN}/ws`);
       client = new Client({
         webSocketFactory: () => socket,
         reconnectDelay: 5000,
@@ -355,7 +356,7 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
   const handleNotificationClick = async (notif) => {
     if (notif.type === 'sap-release' && notif.sapNotifId) {
       try {
-        await axios.post(`http://localhost:8086/api/sap/notifications/${notif.sapNotifId}/read`);
+        await axios.post(`${API_ORIGIN}/api/sap/notifications/${notif.sapNotifId}/read`);
         setSapLiveRefreshTick((t) => t + 1);
       } catch {
         // ignore

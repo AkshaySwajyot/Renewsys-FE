@@ -1,4 +1,5 @@
 // src/components/comform/EmailNotificationModal.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 
@@ -74,7 +75,7 @@ const EmailNotificationModal = ({
 
     const fetchUsers = async () => {
       try {
-        const res = await axios.get("http://localhost:8086/api/users/active");
+        const res = await axios.get(`${API_ORIGIN}/api/users/active`);
         const allUsers = res.data;
 
         const storedUser = localStorage.getItem("user");
@@ -208,7 +209,7 @@ ${name} (${role})
 
       try {
         setIsSending(true);
-        const response = await axios.post("http://localhost:8086/api/email/send", payload);
+        const response = await axios.post(`${API_ORIGIN}/api/email/send`, payload);
         if (response.data?.success === true) {
           alert("✅ Email sent successfully!");
         } else {

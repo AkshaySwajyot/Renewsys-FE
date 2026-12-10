@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { inspectionFormAPI } from '../services/api';
@@ -40,7 +41,7 @@ const [logoLoading, setLogoLoading] = useState(true);
 useEffect(() => {
   const fetchDynamicLogo = async () => {
     try {
-      const response = await fetch('http://localhost:8086/api/logo');
+      const response = await fetch(`${API_ORIGIN}/api/logo`);
       if (response.ok) {
         const blob = await response.blob();
         const logoUrl = URL.createObjectURL(blob);

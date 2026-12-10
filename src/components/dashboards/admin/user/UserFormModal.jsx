@@ -1,4 +1,5 @@
 // UserFormModal.jsx
+import { API_ORIGIN } from '../../../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import PhoneInput from 'react-phone-input-2';
@@ -63,13 +64,13 @@ const UserFormModal = ({ onClose, onSubmit, defaultValues = null, isEdit = false
 
   const [signaturePreview, setSignaturePreview] = useState(
     safeDefaultValues.signaturePath
-      ? `http://localhost:8086/api/users/${safeDefaultValues.id}/signature`
+      ? `${API_ORIGIN}/api/users/${safeDefaultValues.id}/signature`
       : safeDefaultValues.signature || null
   );
 
   const [profilePhotoPreview, setProfilePhotoPreview] = useState(
     safeDefaultValues.profilePhotoPath
-      ? `http://localhost:8086/api/users/${safeDefaultValues.id}/profile-photo`
+      ? `${API_ORIGIN}/api/users/${safeDefaultValues.id}/profile-photo`
       : safeDefaultValues.profilePhoto || null
   );
 

@@ -1,4 +1,5 @@
 // src/components/steps/D5CorrectiveActions.jsx
+import { API_ORIGIN } from '../../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { ClipboardCheck, Camera, FileText, Info, X, PlusCircle } from "lucide-react";
@@ -6,7 +7,7 @@ import Tippy from "@tippyjs/react";
 import "tippy.js/dist/tippy.css";
 
 export default function D5CorrectiveActions({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/public/json-data";
+  const API_URL = `${API_ORIGIN}/api/public/json-data`;
 
   const predefinedActions = [
     "Hiring additional staff to reduce workload and improve safety and quality standards.",

@@ -1,4 +1,5 @@
 // src/components/steps/D3InterimContainment.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -20,7 +21,7 @@ import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
 export default function D3InterimContainment({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d3-event-${eventId}` : "d3-new-event";
   const [formData, setFormData] = useState({
     eventId: eventId || "",

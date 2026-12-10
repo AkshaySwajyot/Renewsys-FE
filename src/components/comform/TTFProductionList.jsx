@@ -1,4 +1,5 @@
 // src/pages/TTFProductionList.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -11,7 +12,7 @@ export default function TTFProductionList() {
     const fetchRecords = async () => {
       try {
         const res = await axios.get(
-          "http://localhost:8086/api/public/json-data/all"
+          `${API_ORIGIN}/api/public/json-data/all`
         );
         if (res.data && res.data.success) {
           setRecords(res.data.data);

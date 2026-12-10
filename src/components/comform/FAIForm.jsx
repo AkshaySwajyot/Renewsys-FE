@@ -1,4 +1,5 @@
 // src/components/comform/FAIForm.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -120,7 +121,7 @@ const FAIForm = () => {
   const loadExistingInspection = async (id) => {
     try {
       setLoading(true);
-      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
+      const response = await axios.get(`${API_ORIGIN}/api/public/json-data/${id}`);
       
       if (response.data.success) {
         const serverData = response.data.data;
@@ -483,9 +484,9 @@ const validateNumericInput = (value) => {
 
       let response;
       if (isEdit && inspectionId) {
-        response = await axios.put(`http://localhost:8086/api/public/json-data/${inspectionId}`, reportPayload);
+        response = await axios.put(`${API_ORIGIN}/api/public/json-data/${inspectionId}`, reportPayload);
       } else {
-        response = await axios.post('http://localhost:8086/api/public/json-data', reportPayload);
+        response = await axios.post(`${API_ORIGIN}/api/public/json-data`, reportPayload);
       }
       
       if (response.data.success) {

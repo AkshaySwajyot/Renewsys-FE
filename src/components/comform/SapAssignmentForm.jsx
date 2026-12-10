@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import axios from "axios";
@@ -60,7 +61,7 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
     
     const fetchLogo = async () => {
       try {
-        const response = await fetch('http://localhost:8086/api/logo');
+        const response = await fetch(`${API_ORIGIN}/api/logo`);
         if (response.ok) {
           const blob = await response.blob();
           setDynamicLogo(URL.createObjectURL(blob));
@@ -373,13 +374,13 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
       // Save to database
       let productionId = existingOrderId;
       if (!existingOrderId) {
-        const res = await axios.post("http://localhost:8086/api/public/json-data", payload);
+        const res = await axios.post(`${API_ORIGIN}/api/public/json-data`, payload);
         if (res.data.success) {
           productionId = res.data.data.id;
           console.log('✅ Created new production plan with ID:', productionId);
         }
       } else {
-        await axios.put(`http://localhost:8086/api/public/json-data/${existingOrderId}`, payload);
+        await axios.put(`${API_ORIGIN}/api/public/json-data/${existingOrderId}`, payload);
         console.log('✅ Updated existing production plan:', existingOrderId);
       }
 
@@ -387,7 +388,7 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
       if (namedRows.productionOrder) {
         try {
           await axios.post(
-            `http://localhost:8086/api/sap/acknowledge/${encodeURIComponent(namedRows.productionOrder)}`,
+            `${API_ORIGIN}/api/sap/acknowledge/${encodeURIComponent(namedRows.productionOrder)}`,
             {
               mesWorkOrderId: `RNW-WO-${productionId || namedRows.productionOrder}`,
               status: 'RECEIVED_BY_MES',

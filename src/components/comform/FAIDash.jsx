@@ -1,4 +1,5 @@
 // src/components/comform/FAIDash.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -62,7 +63,7 @@ const FAIDash = () => {
   const loadReports = async () => {
     try {
       setLoading(true);
-      const response = await axios.get('http://localhost:8086/api/public/json-data');
+      const response = await axios.get(`${API_ORIGIN}/api/public/json-data`);
       
       if (response.data.success) {
         console.log('Raw API response:', response.data.data); // Debug log

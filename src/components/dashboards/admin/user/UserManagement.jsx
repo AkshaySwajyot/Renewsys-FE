@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../../../config/apiConfig';
 import React, { useEffect, useState } from 'react';
 import { FaEdit, FaTrash, FaPlus, FaSearch, FaCheck, FaTimes, FaUser, FaEnvelope, FaPhone } from 'react-icons/fa';
 import UserFormModal from './UserFormModal';
@@ -290,7 +291,7 @@ const UserManagement = () => {
                           <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center mr-3">
                             {user.profilePhotoPath ? (
                               <img
-                                src={`http://localhost:8086/api/users/${user.id}/profile-photo`}
+                                src={`${API_ORIGIN}/api/users/${user.id}/profile-photo`}
                                 alt="Profile"
                                 className="w-8 h-8 rounded-full object-cover"
                                 onError={(e) => {

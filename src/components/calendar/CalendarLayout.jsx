@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
@@ -66,7 +67,7 @@ const CalendarLayout = ({ user, onLogout, children }) => {
             <div className="w-10 h-10 bg-gray-300 rounded-full flex items-center justify-center overflow-hidden">
               {user?.id ? (
                 <img
-                  src={`http://localhost:8086/api/users/${user.id}/profile-photo`}
+                  src={`${API_ORIGIN}/api/users/${user.id}/profile-photo`}
                   alt="User Avatar"
                   className="w-10 h-10 object-cover"
                   onError={e => { e.target.onerror = null; e.target.style.display = 'none'; }}

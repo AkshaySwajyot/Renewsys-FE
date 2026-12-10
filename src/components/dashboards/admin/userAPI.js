@@ -1,9 +1,10 @@
 // userAPI.js
+import { API_ORIGIN } from '../../../config/apiConfig';
 import axios from 'axios';
 
 // Axios instance configuration
 const api = axios.create({
-  baseURL: 'http://localhost:8086/api',
+  baseURL: `${API_ORIGIN}/api`,
   headers: {
     'Content-Type': 'application/json'
   }
@@ -120,9 +121,9 @@ export const userAPI = {
   deleteProfilePhoto: (userId) => api.delete(`/users/${userId}/profile-photo`),
   
   // Helper methods to get URLs for display
-  getSignatureUrl: (userId) => `http://localhost:8086/api/users/${userId}/signature`,
+  getSignatureUrl: (userId) => `${API_ORIGIN}/api/users/${userId}/signature`,
   
-  getProfilePhotoUrl: (userId) => `http://localhost:8086/api/users/${userId}/profile-photo`,
+  getProfilePhotoUrl: (userId) => `${API_ORIGIN}/api/users/${userId}/profile-photo`,
   
   // Utility method to validate user data before sending
   validateUserData: (userData, isEdit = false) => {

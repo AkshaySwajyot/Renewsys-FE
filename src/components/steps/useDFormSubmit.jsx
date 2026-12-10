@@ -1,8 +1,9 @@
 // src/steps/useDFormSubmit.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import { useState } from "react";
 import axios from "axios";
 
-const API_URL = "http://localhost:8086/api/public/json-data";
+const API_URL = `${API_ORIGIN}/api/public/json-data`;
 
 export const useDFormSubmit = (step, recordId, setRecordId, currentFormData) => {
   const [submitted, setSubmitted] = useState(false);

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState } from 'react';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { Avatar, Typography, Button } from '@mui/material';
@@ -54,7 +55,7 @@ export const TopNavBar = ({ user, onLogout }) => {
     // Get profile photo URL
     const getProfilePhotoUrl = (user) => {
         if (user?.id && user.profilePhotoPath && !profilePhotoError) {
-            return `http://localhost:8086/api/users/${user.id}/profile-photo`;
+            return `${API_ORIGIN}/api/users/${user.id}/profile-photo`;
         }
         return null;
     };
@@ -88,7 +89,7 @@ export const TopNavBar = ({ user, onLogout }) => {
     };
 
     const userId = getUserId(user);
-    const profilePhotoUrl = userId ? `http://localhost:8086/api/users/${userId}/profile-photo` : null;
+    const profilePhotoUrl = userId ? `${API_ORIGIN}/api/users/${userId}/profile-photo` : null;
 
     const userDisplayName = getUserDisplayName(user);
     const userInitials = getInitials(user);

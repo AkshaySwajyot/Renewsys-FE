@@ -1,4 +1,5 @@
 // src/components/comform/InspectionPreview.jsx
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState, useRef, useEffect } from "react";
 import { Eye, CheckCircle, XCircle, FileCheck } from "lucide-react";
 import signatureImg from '../assets/OperatorSign.png';
@@ -179,7 +180,7 @@ export default function InspectionPreview({
   useEffect(() => {
     const fetchLogo = async () => {
       try {
-        const response = await fetch('http://localhost:8086/api/logo');
+        const response = await fetch(`${API_ORIGIN}/api/logo`);
         if (response.ok) {
           const blob = await response.blob();
           const logoUrl = URL.createObjectURL(blob);
@@ -226,16 +227,16 @@ export default function InspectionPreview({
         hodId = userObj.id;
       }
       const hodSignatureUrl = hodId
-        ? `http://localhost:8086/api/users/${hodId}/signature`
+        ? `${API_ORIGIN}/api/users/${hodId}/signature`
         : null;
 
       if (emailMode === "approve") {
-        const fetchRes = await axios.get(`http://localhost:8086/api/public/json-data/${inspectionId}`);
+        const fetchRes = await axios.get(`${API_ORIGIN}/api/public/json-data/${inspectionId}`);
         if (!fetchRes.data.success) throw new Error("Failed to fetch inspection data");
         const existingJsonContent = JSON.parse(fetchRes.data.data.jsonContent);
         existingJsonContent.hodSignature = hodSignatureUrl;
 
-        await axios.post(`http://localhost:8086/api/public/inspection/approve/${inspectionId}`, {
+        await axios.post(`${API_ORIGIN}/api/public/inspection/approve/${inspectionId}`, {
           approvedBy: userName,
           comment: comment.trim(),
           jsonContent: JSON.stringify(existingJsonContent),
@@ -243,7 +244,7 @@ export default function InspectionPreview({
         });
         alert("✅ Approved!");
       } else if (emailMode === "reject") {
-        await axios.post(`http://localhost:8086/api/public/inspection/reject/${inspectionId}`, {
+        await axios.post(`${API_ORIGIN}/api/public/inspection/reject/${inspectionId}`, {
           rejectedBy: userName,
           comment: comment.trim(),
           hodSignature: hodSignatureUrl,
@@ -268,8 +269,8 @@ export default function InspectionPreview({
     try {
       // Use different endpoints based on material type
       const endpoint = materialType === "EPE" 
-        ? `http://localhost:8086/api/inspection/epe/pdf/${inspectionId}`
-        : `http://localhost:8086/api/inspection/pdf/${inspectionId}`;
+        ? `${API_ORIGIN}/api/inspection/epe/pdf/${inspectionId}`
+        : `${API_ORIGIN}/api/inspection/pdf/${inspectionId}`;
 
       const response = await axios.get(endpoint, { responseType: 'blob' });
 
@@ -304,7 +305,7 @@ export default function InspectionPreview({
             <div className="flex items-center justify-center">
               <div className="flex items-center justify-center">
                 <img
-                  src={dynamicLogo || 'http://localhost:8086/api/logo'}
+                  src={dynamicLogo || `${API_ORIGIN}/api/logo`}
                   alt="Company Logo"
                   className="h-20 w-auto"
                   crossOrigin="anonymous"

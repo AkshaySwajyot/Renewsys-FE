@@ -2,6 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
+import { installGlobalApiRewrite } from './config/apiConfig'
+
+installGlobalApiRewrite();
 
 // Print the current environment
 // console.log('Current ENV:', import.meta.env.MODE)

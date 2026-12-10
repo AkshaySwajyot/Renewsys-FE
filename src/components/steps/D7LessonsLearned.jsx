@@ -1,4 +1,5 @@
 // src/components/steps/D7LessonsLearned.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -272,7 +273,7 @@ const renderStepData = (stepKey, data) => {
 };
 
 export default function D7LessonsLearned({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d7-event-${eventId}` : "d7-new-event";
   const [formData, setFormData] = useState({
     eventId: eventId || "",

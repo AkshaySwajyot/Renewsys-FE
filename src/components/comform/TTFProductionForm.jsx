@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import { Delete } from "@mui/icons-material";
 import TTFProductionPreview from "./TTFProductionPreview";
@@ -148,7 +149,7 @@ const TTFProductionForm = () => {
     };
 
     try {
-      const response = await fetch("http://localhost:8086/api/public/json-data", {
+      const response = await fetch(`${API_ORIGIN}/api/public/json-data`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

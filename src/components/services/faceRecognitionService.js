@@ -1,4 +1,5 @@
 // faceRecognitionService.js - Client-Side Free AI Face Recognition Service using @vladmandic/face-api
+import { API_ORIGIN } from '../../config/apiConfig';
 import * as faceapi from '@vladmandic/face-api';
 import { apiClient } from './api';
 
@@ -104,7 +105,7 @@ export async function fetchFaceProfile({ username, role }) {
   if (username) params.append('username', username);
   if (role) params.append('role', role);
 
-  const res = await apiClient.get(`http://localhost:8086/api/users/face-profile?${params.toString()}`);
+  const res = await apiClient.get(`${API_ORIGIN}/api/users/face-profile?${params.toString()}`);
   return res.data;
 }
 
@@ -112,7 +113,7 @@ export async function fetchFaceProfile({ username, role }) {
  * Fetch all enrolled active operator face profiles for 1:N automatic identification
  */
 export async function fetchAllEnrolledFaceProfiles() {
-  const res = await apiClient.get('http://localhost:8086/api/users/enrolled-face-profiles');
+  const res = await apiClient.get(`${API_ORIGIN}/api/users/enrolled-face-profiles`);
   return res.data || [];
 }
 
@@ -121,7 +122,7 @@ export async function fetchAllEnrolledFaceProfiles() {
  */
 export async function enrollFaceDescriptor(userId, descriptorArray) {
   const descriptorJson = JSON.stringify(descriptorArray);
-  const res = await apiClient.put(`http://localhost:8086/api/users/${userId}/face-login`, {
+  const res = await apiClient.put(`${API_ORIGIN}/api/users/${userId}/face-login`, {
     enabled: true,
     faceDescriptor: descriptorJson,
   });
@@ -149,7 +150,7 @@ export async function loginWithFace({ username, role, faceDescriptor, forceLogou
     deviceInfo,
   };
 
-  const res = await apiClient.post('http://localhost:8086/api/users/face-login', payload);
+  const res = await apiClient.post(`${API_ORIGIN}/api/users/face-login`, payload);
   return res.data;
 }
 
@@ -157,7 +158,7 @@ export async function loginWithFace({ username, role, faceDescriptor, forceLogou
  * Fetch face login status for a specific user ID
  */
 export async function getFaceLoginStatus(userId) {
-  const res = await apiClient.get(`http://localhost:8086/api/users/${userId}/face-login-status`);
+  const res = await apiClient.get(`${API_ORIGIN}/api/users/${userId}/face-login-status`);
   return res.data;
 }
 
@@ -165,7 +166,7 @@ export async function getFaceLoginStatus(userId) {
  * Disables face login and removes the stored face descriptor from the database
  */
 export async function removeFaceDescriptor(userId) {
-  const res = await apiClient.put(`http://localhost:8086/api/users/${userId}/face-login`, {
+  const res = await apiClient.put(`${API_ORIGIN}/api/users/${userId}/face-login`, {
     enabled: false,
     faceDescriptor: null,
   });

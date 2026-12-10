@@ -1,4 +1,5 @@
 // src/components/forum/ThreadCard.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   User,
@@ -30,7 +31,7 @@ import {
 } from "lucide-react";
 import { downloadForumAttachment, decodeReplyMessage } from "./Api/forumapi";
 
-const API_BASE_URL = "http://localhost:8086";
+const API_BASE_URL = API_ORIGIN;
 
 const formatTime = (dateString) => {
   let date;

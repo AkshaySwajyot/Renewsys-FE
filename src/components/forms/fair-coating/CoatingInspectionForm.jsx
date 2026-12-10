@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../../config/apiConfig';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -605,7 +606,7 @@ const CoatingInspectionForm = ({ isNew }) => {
 
   // Helper to build signature URL
   const getSignatureUrl = (firstName, lastName) =>
-    `http://localhost:8086/api/users/signature?firstName=${encodeURIComponent(firstName || '')}&lastName=${encodeURIComponent(lastName || '')}`;
+    `${API_ORIGIN}/api/users/signature?firstName=${encodeURIComponent(firstName || '')}&lastName=${encodeURIComponent(lastName || '')}`;
 
   // Get appropriate role display for signatures
   const getSubmitterRoleDisplay = () => {

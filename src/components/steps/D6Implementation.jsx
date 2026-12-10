@@ -1,4 +1,5 @@
 // src/components/steps/D6Implementation.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -12,7 +13,7 @@ import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
 export default function D6Implementation({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d6-event-${eventId}` : "d6-new-event";
   const [formData, setFormData] = useState({
     eventId: eventId || "",

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
@@ -187,7 +188,7 @@ const sapStompClientRef = useRef(null);
 
 const loadSapNotifications = async () => {
   try {
-    const res = await axios.get('http://localhost:8086/api/sap/notifications?unreadOnly=true');
+    const res = await axios.get(`${API_ORIGIN}/api/sap/notifications?unreadOnly=true`);
     if (res.data?.success && Array.isArray(res.data.notifications)) {
       setSapNotifications(res.data.notifications);
     }
@@ -202,7 +203,7 @@ const dismissSapNotification = async (notifId) => {
     setLiveSapToast(null);
   }
   try {
-    await axios.post(`http://localhost:8086/api/sap/notifications/${notifId}/read`);
+    await axios.post(`${API_ORIGIN}/api/sap/notifications/${notifId}/read`);
   } catch (err) {
     console.warn('Failed to mark SAP notification read:', err?.message);
   }
@@ -212,7 +213,7 @@ const dismissAllSapNotifications = async () => {
   setSapNotifications([]);
   setLiveSapToast(null);
   try {
-    await axios.post('http://localhost:8086/api/sap/notifications/read-all');
+    await axios.post(`${API_ORIGIN}/api/sap/notifications/read-all`);
   } catch (err) {
     console.warn('Failed to mark all SAP notifications read:', err?.message);
   }
@@ -221,7 +222,7 @@ const dismissAllSapNotifications = async () => {
 const handleAssignFromNotification = async (notif) => {
   const po = notif.productionOrder;
   try {
-    const res = await axios.get(`http://localhost:8086/api/sap/data/order/${encodeURIComponent(po)}`);
+    const res = await axios.get(`${API_ORIGIN}/api/sap/data/order/${encodeURIComponent(po)}`);
     if (res.data?.success && res.data?.data) {
       await dismissSapNotification(notif.id);
       setSapAssignmentData(res.data.data);
@@ -240,7 +241,7 @@ useEffect(() => {
 
   let client = null;
   try {
-    const socket = new SockJS('http://localhost:8086/ws');
+    const socket = new SockJS(`${API_ORIGIN}/ws`);
     client = new Client({
       webSocketFactory: () => socket,
       reconnectDelay: 5000,
@@ -450,7 +451,7 @@ useEffect(() => {
   const loadWorkOrders = async () => {
     try {
       setIsLoading(true);
-      const res = await axios.get("http://localhost:8086/api/public/json-data");
+      const res = await axios.get(`${API_ORIGIN}/api/public/json-data`);
       if (res.data.success) {
         let allOrders = res.data.data
           .map(item => {
@@ -750,7 +751,7 @@ useEffect(() => {
       rows: { ...order.jsonContent.rows, status: newStatus, "9": newStatus, completedQty: additionalData.completedQty?.toString() || order.jsonContent.rows?.completedQty || order.jsonContent.rows?.["8"] },
       lineContributions: additionalData.lineContributions || order.jsonContent.lineContributions
     };
-    await axios.put(`http://localhost:8086/api/public/json-data/${orderId}`, { jsonContent: JSON.stringify(updatedJsonContent) });
+    await axios.put(`${API_ORIGIN}/api/public/json-data/${orderId}`, { jsonContent: JSON.stringify(updatedJsonContent) });
   };
 
   const handleSaveHourlyUpdate = async (orderId, newCompletedQty) => {
@@ -796,7 +797,7 @@ useEffect(() => {
       
       // Call SAP API to update completed quantity in SapData table
       const sapResponse = await axios.post(
-        `http://localhost:8086/api/sap/update-completed/${productionOrder}`,
+        `${API_ORIGIN}/api/sap/update-completed/${productionOrder}`,
         {
           completedQty: newCompleted  // Send the NEW quantity added
         }
@@ -891,7 +892,7 @@ useEffect(() => {
         console.log(`🔄 Completing SAP order ${productionOrder} with remaining: ${remainingQty}`);
         
         await axios.post(
-          `http://localhost:8086/api/sap/update-completed/${productionOrder}`,
+          `${API_ORIGIN}/api/sap/update-completed/${productionOrder}`,
           { completedQty: remainingQty }
         );
         console.log(`✅ Final completion synced to SAP table for ${productionOrder}`);
@@ -902,7 +903,7 @@ useEffect(() => {
         console.log(`🔄 Marking SAP order ${productionOrder} as COMPLETED`);
         
         await axios.post(
-          `http://localhost:8086/api/sap/data`,
+          `${API_ORIGIN}/api/sap/data`,
           {
             productionOrder: productionOrder,
             status: "COMPLETED"

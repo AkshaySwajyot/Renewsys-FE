@@ -1,4 +1,5 @@
 // src/components/comform/RenewSys.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState, useCallback, useMemo,useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
@@ -298,7 +299,7 @@ const getFieldValue = (sn, field) => {
   const loadExistingInspection = async (id) => {
     try {
       setIsLoading(true);
-      const response = await axios.get(`http://localhost:8086/api/public/json-data/${id}`);
+      const response = await axios.get(`${API_ORIGIN}/api/public/json-data/${id}`);
       if (response.data.success) {
         const existingData = JSON.parse(response.data.data.jsonContent);
        setFormData(prev => ({
@@ -350,7 +351,7 @@ const getFieldValue = (sn, field) => {
 useEffect(() => {
   const fetchLogo = async () => {
     try {
-      const response = await fetch('http://localhost:8086/api/logo');
+      const response = await fetch(`${API_ORIGIN}/api/logo`);
       if (response.ok) {
         const blob = await response.blob();
         const logoUrl = URL.createObjectURL(blob);
@@ -462,13 +463,13 @@ useEffect(() => {
       lineGroupId: formData.lineGroupId,
       lineGroupName: formData.lineGroupName,
       initiatorSignature: userObj?.id
-        ? `http://localhost:8086/api/users/${userObj.id}/signature`
+        ? `${API_ORIGIN}/api/users/${userObj.id}/signature`
         : null,
       status: "OPEN"
     };
     try {
       setIsLoading(true);
-      const res = await axios.post("http://localhost:8086/api/public/json-data", payload); // ✅ res is defined here
+      const res = await axios.post(`${API_ORIGIN}/api/public/json-data`, payload); // ✅ res is defined here
       if (res.data.success) {
         const id = res.data.data.id;
         // ✅ NOW it's safe to use `res`
@@ -503,7 +504,7 @@ useEffect(() => {
     }
     try {
       setIsLoading(true);
-      const response = await axios.post(`http://localhost:8086/api/public/json-data/${inspectionId}/rows`, {
+      const response = await axios.post(`${API_ORIGIN}/api/public/json-data/${inspectionId}/rows`, {
         rows: { [sn]: { actual: actual.trim(), remarks: remarks.trim() } }
       });
       if (response.data.success) {
@@ -533,7 +534,7 @@ useEffect(() => {
   const verifySave = async () => {
     if (!inspectionId) return;
     try {
-      const response = await axios.get(`http://localhost:8086/api/public/json-data/${inspectionId}`);
+      const response = await axios.get(`${API_ORIGIN}/api/public/json-data/${inspectionId}`);
       if (response.data.success) {
         const serverData = JSON.parse(response.data.data.jsonContent);
         setFormData(prev => ({
@@ -564,7 +565,7 @@ const handleSubmit = () => {
 const handleProceedAfterEmail = async () => {
   try {
     setIsLoading(true);
-    const response = await axios.post(`http://localhost:8086/api/public/json-data/${inspectionId}/rows`, {
+    const response = await axios.post(`${API_ORIGIN}/api/public/json-data/${inspectionId}/rows`, {
       status: "SUBMITTED"
     });
     if (response.data.success) {
@@ -694,7 +695,7 @@ const handleProceedAfterEmail = async () => {
                             text-center py-5 flex justify-center items-center gap-4 
                             border-b border-gray-300 rounded-t-2xl relative">
               <img
-  src={dynamicLogo || 'http://localhost:8086/api/logo'}
+  src={dynamicLogo || `${API_ORIGIN}/api/logo`}
   alt="Company Logo"
   onError={(e) => {
     e.target.onerror = null; // prevent infinite loop if fallback fails
@@ -1102,7 +1103,7 @@ const handleProceedAfterEmail = async () => {
       {/* Logo */}
       <div className="flex justify-center mb-4">
         <img
-          src={dynamicLogo || 'http://localhost:8086/api/logo'}
+          src={dynamicLogo || `${API_ORIGIN}/api/logo`}
           alt="Company Logo"
           onError={(e) => (e.target.src = '')}
           className="h-20 object-contain"
@@ -1265,7 +1266,7 @@ const handleProceedAfterEmail = async () => {
       <div className="grid grid-cols-[1fr_2.5fr_1.2fr] divide-x divide-gray-800">
         <div className="flex items-center justify-center p-3">
           <img
-            src={dynamicLogo || 'http://localhost:8086/api/logo'}
+            src={dynamicLogo || `${API_ORIGIN}/api/logo`}
             alt="Company Logo"
             className="h-20 object-contain"
             onError={(e) => (e.target.src = '')}
@@ -1436,7 +1437,7 @@ const handleProceedAfterEmail = async () => {
   onProceed={async () => { // ← renamed to "onProceed"
     try {
       setIsLoading(true);
-      const response = await axios.post(`http://localhost:8086/api/public/json-data/${inspectionId}/rows`, {
+      const response = await axios.post(`${API_ORIGIN}/api/public/json-data/${inspectionId}/rows`, {
         status: "SUBMITTED"
       });
       if (response.data.success) {

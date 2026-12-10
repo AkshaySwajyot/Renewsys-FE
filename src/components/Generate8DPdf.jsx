@@ -1,4 +1,5 @@
 // src/components/Generate8DPdf.jsx
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState, useRef } from "react";
 
 export default function Generate8DPdf({ title, formData, eventId }) {
@@ -45,7 +46,7 @@ export default function Generate8DPdf({ title, formData, eventId }) {
       let hasResponded = false;
       
       // Call backend API
-      const response = await fetch("http://localhost:8086/api/eightd/generate-pdf", {
+      const response = await fetch(`${API_ORIGIN}/api/eightd/generate-pdf`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

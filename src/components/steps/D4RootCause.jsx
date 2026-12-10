@@ -1,4 +1,5 @@
 // src/components/steps/D4RootCause.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import {
@@ -15,7 +16,7 @@ import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
 export default function D4RootCause({ eventId = null, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d4-event-${eventId}` : "d4-new-event";
   const [formData, setFormData] = useState({
     eventId: eventId || "",

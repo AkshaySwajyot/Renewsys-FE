@@ -1,4 +1,5 @@
 // src/components/TTFProductionPreview.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useRef, useEffect, useState } from "react";
 import axios from "axios";
 import logo from "../../assets/RenewsysLogo.png";
@@ -48,7 +49,7 @@ const TTFProductionPreview = ({ shift = "DAY", onClose }) => {
     const fetchData = async () => {
       try {
         const res = await axios.get(
-          "http://localhost:8086/api/public/ttf/json-data/filter",
+          `${API_ORIGIN}/api/public/ttf/json-data/filter`,
           {
             params: {
               date: selectedDate, // ✅ use selectedDate
@@ -106,7 +107,7 @@ const TTFProductionPreview = ({ shift = "DAY", onClose }) => {
     const fetchWeights = async () => {
       try {
         const res = await axios.get(
-          "http://localhost:8086/api/public/ttf/json-data/weight-summary",
+          `${API_ORIGIN}/api/public/ttf/json-data/weight-summary`,
           {
             params: { date: selectedDate }, // ✅ use selectedDate
           }

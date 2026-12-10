@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { motion } from 'framer-motion';
@@ -62,7 +63,7 @@ const SapListDashboard = ({ onClose, onAssignOrder, workOrders = [] }) => {
     setLoading(true);
     setErrorMessage('');
     try {
-      const res = await axios.get('http://localhost:8086/api/sap/live-orders');
+      const res = await axios.get(`${API_ORIGIN}/api/sap/live-orders`);
       const data = res.data || {};
       setSapOnline(Boolean(data.sapOnline));
       setOrders(Array.isArray(data.orders) ? data.orders : []);
@@ -117,7 +118,7 @@ const SapListDashboard = ({ onClose, onAssignOrder, workOrders = [] }) => {
     const orderNo = order.ManufacturingOrder;
     setFetchingOrderId(orderNo);
     try {
-      const res = await axios.get(`http://localhost:8086/api/sap/data/order/${orderNo}`);
+      const res = await axios.get(`${API_ORIGIN}/api/sap/data/order/${orderNo}`);
       if (res.data?.success && res.data?.data) {
         onAssignOrder(res.data.data);
       } else {

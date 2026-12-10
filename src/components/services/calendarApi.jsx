@@ -1,8 +1,5 @@
 // Updated calendarApi.js with user-specific features
-
-
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8086/api';
+import { API_BASE_URL } from '../../config/apiConfig';
 
 // Helper function to get user info from localStorage
 const getUserFromStorage = () => {

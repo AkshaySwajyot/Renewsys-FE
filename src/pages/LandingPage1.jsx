@@ -1,4 +1,5 @@
 // src/pages/LandingPage1.jsx
+import { API_ORIGIN } from '../config/apiConfig';
 import React, { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -105,7 +106,7 @@ const getTeamMembersForEvent = async (eventId) => {
   
   try {
     console.log('👥 [LandingPage] Fetching team members for event:', eventId);
-    const response = await axios.get(`http://localhost:8086/api/eightd/data/${eventId}`);
+    const response = await axios.get(`${API_ORIGIN}/api/eightd/data/${eventId}`);
     
     if (response.data?.success && response.data.data) {
       const eventData = response.data.data;
@@ -312,7 +313,7 @@ export default function LandingPage1() {
 
   const fetchFullRecordData = async (eventNo) => {
     try {
-      const response = await axios.get(`http://localhost:8086/api/eightd/data/${eventNo}`);
+      const response = await axios.get(`${API_ORIGIN}/api/eightd/data/${eventNo}`);
       return response.data?.success ? response.data.data || {} : null;
     } catch (err) {
       console.error("Failed to fetch full record ", eventNo, err);
@@ -364,7 +365,7 @@ export default function LandingPage1() {
   const fetchEvents = async () => {
   setLoading(true);
   try {
-    const res = await axios.get("http://localhost:8086/api/eightd/data?t=" + Date.now());
+    const res = await axios.get(`${API_ORIGIN}/api/eightd/data?t=` + Date.now());
     console.log("🚨🚨🚨 RAW API RESPONSE 🚨🚨🚨", JSON.parse(JSON.stringify(res.data)));
     
     if (res.data?.success && Array.isArray(res.data.data)) {
@@ -484,7 +485,7 @@ export default function LandingPage1() {
   const handleDelete = async () => {
     if (!eventToDelete) return;
     try {
-      await axios.delete(`http://localhost:8086/api/eightd/data/${eventToDelete.eventNo}`);
+      await axios.delete(`${API_ORIGIN}/api/eightd/data/${eventToDelete.eventNo}`);
       fetchEvents();
       setShowDeleteConfirm(false);
       setEventToDelete(null);

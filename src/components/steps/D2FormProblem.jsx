@@ -1,4 +1,5 @@
 // src/components/steps/D2FormProblem.jsx
+import { API_ORIGIN } from '../../config/apiConfig';
 import React, { useState, useEffect } from "react";
 import {
   FileText,
@@ -18,7 +19,7 @@ import Drawer from "../Drawer";
 import FinalPreview from "./FinalPreview";
 
 export default function D2FormProblem({ eventId, updateParent }) {
-  const API_URL = "http://localhost:8086/api/eightd/data";
+  const API_URL = `${API_ORIGIN}/api/eightd/data`;
   const LOCAL_STORAGE_KEY = eventId ? `d2-event-${eventId}` : "d2-new-event";
   const [formData, setFormData] = useState({
     eventId: eventId || "",

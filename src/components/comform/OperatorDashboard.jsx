@@ -175,7 +175,10 @@ export default function OperatorDashboard() {
   const isSupervisor =
     userField?.toLowerCase() === 'site-supervisor' ||
     userRole?.toUpperCase() === 'SITE_SUPERVISOR';
-  const userLine = isSupervisor ? 'SITE_SUPERVISOR' : userField.toUpperCase();
+  const roleToLineMap = { OPERATOR_POE: 'BE1', OPERATOR_EPE: 'BE2', OPERATOR_BE: 'BE6' };
+  const userLine = isSupervisor
+    ? 'SITE_SUPERVISOR'
+    : (userField ? userField.toUpperCase() : (roleToLineMap[userRole?.toUpperCase()] || ''));
 
   // === SAP Assignment State ===
 const [showSapAssignmentForm, setShowSapAssignmentForm] = useState(false);

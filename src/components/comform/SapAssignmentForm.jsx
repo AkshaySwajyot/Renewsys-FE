@@ -168,19 +168,20 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
     setDistributionLines(updatedLines);
   };
 
-  // Add distribution line
+  // Add distribution line (allowed up to 3 lines even before reallocating quantities)
   const handleAddDistributionLine = () => {
-    if (remainingQty <= 0) {
-      alert("No remaining quantity to distribute!");
+    if (distributionLines.length >= 3) {
+      alert("Maximum 3 production lines (BE1, BE2, BE6) can be assigned.");
       return;
     }
-    
+
     const nextLine = getNextAvailableLine(distributionLines);
-    setDistributionLines(prev => [...prev, { 
-      line: nextLine, 
-      quantity: 0, 
-      completedQty: 0, 
-      status: "UPCOMING" 
+    setEnableSplit(true);
+    setDistributionLines(prev => [...prev, {
+      line: nextLine,
+      quantity: remainingQty > 0 ? remainingQty : 0,
+      completedQty: 0,
+      status: "UPCOMING"
     }]);
   };
 
@@ -231,11 +232,12 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
     setEnableSplit(enabled);
     if (!enabled && distributionLines.length > 1) {
       const totalAssigned = distributionLines.reduce((sum, dist) => sum + (parseInt(dist.quantity) || 0), 0);
-      setDistributionLines([{ line: "", quantity: totalAssigned, completedQty: 0, status: "UPCOMING" }]);
+      setDistributionLines([{ line: distributionLines[0]?.line || "", quantity: totalAssigned || totalPlannedQty, completedQty: 0, status: "UPCOMING" }]);
     } else if (enabled && totalPlannedQty > 0) {
+      const splitQty = smartSplitQuantity(totalPlannedQty, 2);
       const initialDistribution = [
-        { line: "BE1", quantity: 0, completedQty: 0, status: "UPCOMING" },
-        { line: "BE2", quantity: 0, completedQty: 0, status: "UPCOMING" }
+        { line: "BE1", quantity: splitQty[0] || 0, completedQty: 0, status: "UPCOMING" },
+        { line: "BE2", quantity: splitQty[1] || 0, completedQty: 0, status: "UPCOMING" }
       ];
       setDistributionLines(initialDistribution);
     }
@@ -546,7 +548,7 @@ const SapAssignmentForm = ({ onClose, sapData, editMode = false, existingOrderId
           </button>
           <button
             onClick={handleAddDistributionLine}
-            disabled={remainingQty <= 0 || distributionLines.length >= 3}
+            disabled={distributionLines.length >= 3}
             className="bg-green-600 text-white px-2.5 py-1.5 rounded text-xs hover:bg-green-700 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-1 min-w-[85px]"
           >
             <Plus className="h-3 w-3" /> Add Line

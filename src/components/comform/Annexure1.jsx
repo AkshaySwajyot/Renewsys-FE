@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { MaterialReactTable } from "material-react-table";
 import axios from "axios";
 import TTFProductionForm from "./TTFProductionForm";
-import TTFProductionView from "./TTfProductionView";
+import TTFProductionView from "./TTFProductionView";
 import {
   Calendar,
   LayoutGrid,

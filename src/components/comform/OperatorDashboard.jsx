@@ -1,4 +1,4 @@
-import { API_ORIGIN } from '../../config/apiConfig';
+import { API_ORIGIN, SOCKJS_OPTIONS } from '../../config/apiConfig';
 import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import { motion, AnimatePresence } from "framer-motion";
@@ -249,9 +249,8 @@ useEffect(() => {
 
   let client = null;
   try {
-    const socket = new SockJS(`${API_ORIGIN}/ws`);
     client = new Client({
-      webSocketFactory: () => socket,
+      webSocketFactory: () => new SockJS(`${API_ORIGIN}/ws`, null, SOCKJS_OPTIONS),
       reconnectDelay: 5000,
       onConnect: () => {
         client.subscribe('/topic/sap-notifications', (msg) => {

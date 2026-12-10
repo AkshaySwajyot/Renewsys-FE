@@ -1,5 +1,5 @@
 // src/components/NotificationControl.jsx
-import { API_ORIGIN } from '../config/apiConfig';
+import { API_ORIGIN, SOCKJS_OPTIONS } from '../config/apiConfig';
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle, XCircle, Clock, X, Database } from 'lucide-react';
@@ -317,9 +317,8 @@ const NotificationControl = ({ user, isOpen, onClose, onCountUpdate }) => {
     if (!isSupervisorUser) return;
     let client = null;
     try {
-      const socket = new SockJS(`${API_ORIGIN}/ws`);
       client = new Client({
-        webSocketFactory: () => socket,
+        webSocketFactory: () => new SockJS(`${API_ORIGIN}/ws`, null, SOCKJS_OPTIONS),
         reconnectDelay: 5000,
         onConnect: () => {
           client.subscribe('/topic/sap-notifications', () => {

@@ -1,5 +1,5 @@
 // src/hooks/useWebSocket.js
-import { API_ORIGIN } from '../config/apiConfig';
+import { API_ORIGIN, SOCKJS_OPTIONS } from '../config/apiConfig';
 import { useEffect, useCallback, useRef } from 'react';
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
@@ -13,9 +13,8 @@ export const useWebSocket = (groupId, onMessageReceived) => {
   const connect = useCallback(() => {
     if (stompClient?.connected) return;
     try {
-      const socket = new SockJS(`${API_ORIGIN}/ws`);
       stompClient = new Client({
-        webSocketFactory: () => socket,
+        webSocketFactory: () => new SockJS(`${API_ORIGIN}/ws`, null, SOCKJS_OPTIONS),
         reconnectDelay: 5000,
         heartbeatIncoming: 4000,
         heartbeatOutgoing: 4000,

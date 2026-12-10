@@ -2,11 +2,9 @@
 import axios from 'axios';
 import { API_ORIGIN, rewriteApiUrl } from '../../config/apiConfig';
 
-const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || (typeof process !== 'undefined' ? process.env?.VITE_API_BASE_URL : '')) || '';
-
 // Create an axios instance with default configurations
 export const apiClient = axios.create({
-  baseURL: API_BASE_URL ? rewriteApiUrl(API_BASE_URL) : '',
+  baseURL: API_ORIGIN,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -17,7 +15,9 @@ apiClient.interceptors.request.use((config) => {
   try {
     if (config.url) config.url = rewriteApiUrl(config.url);
     if (config.baseURL) config.baseURL = rewriteApiUrl(config.baseURL);
-    const fullUrl = `${config.baseURL || ''}${config.url || ''}`;
+    const fullUrl = /^https?:\/\//i.test(config.url || '')
+      ? config.url
+      : `${(config.baseURL || '').replace(/\/+$/, '')}${config.url || ''}`;
     console.debug('[api] request', config.method, fullUrl);
   } catch (_) { }
   return config;

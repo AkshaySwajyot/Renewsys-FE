@@ -23,6 +23,8 @@ export const API_ORIGIN = pickConfiguredOrigin();
 
 export const API_BASE_URL = `${API_ORIGIN}/api`;
 export const WS_URL = `${API_ORIGIN}/ws`;
+// Use xhr-polling so SockJS works cleanly behind Nginx proxies without WebSocket 400 handshake noise
+export const SOCKJS_OPTIONS = { transports: ['xhr-polling'] };
 
 export function rewriteApiUrl(url) {
   if (typeof url !== 'string') return url;

@@ -1,19 +1,25 @@
 import axios from 'axios';
 
-const rawEnvUrl = (
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  ''
-)
-  .trim()
-  .replace(/\/+$/, '')
-  .replace(/\/api$/, '');
+const normalizeOrigin = (val) =>
+  (val || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
 
-export const API_ORIGIN =
-  rawEnvUrl ||
-  (import.meta.env.PROD
-    ? 'https://renewsyswebbe.hub.swajyot.co.in:8097'
-    : 'http://localhost:8086');
+const pickConfiguredOrigin = () => {
+  const candidates = [
+    normalizeOrigin(import.meta.env.VITE_API_BASE_URL),
+    normalizeOrigin(import.meta.env.VITE_API_URL),
+  ].filter(Boolean);
+
+  if (import.meta.env.PROD) {
+    // Never let a stray localhost/.env value override production builds
+    const nonLocal = candidates.find(
+      (u) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(u)
+    );
+    return nonLocal || 'https://renewsyswebbe.hub.swajyot.co.in:8097';
+  }
+  return candidates[0] || 'http://localhost:8086';
+};
+
+export const API_ORIGIN = pickConfiguredOrigin();
 
 export const API_BASE_URL = `${API_ORIGIN}/api`;
 export const WS_URL = `${API_ORIGIN}/ws`;

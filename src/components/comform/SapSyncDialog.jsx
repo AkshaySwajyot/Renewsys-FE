@@ -238,7 +238,7 @@ const SapSyncDialog = ({
     } catch (error) {
       console.error('❌ SAP sync error:', error);
       setSyncStatus('error');
-      setSyncError(error.message || 'Failed to sync with SAP. Ensure SAP Backend (port 8080) is running.');
+      setSyncError(error.message || 'Failed to sync with SAP. Ensure both backends are online.');
     }
   };
 
